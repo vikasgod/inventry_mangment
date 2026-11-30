@@ -20,12 +20,12 @@ import type { Permission } from "@/lib/permissions";
 
 export type SessionUser = {
   username: string;
-  role: "admin" | "operator";
+  role: "admin" | "operator" | "customer";
   permissions: Permission[];
 };
 
 const links: { href: string; label: string; Icon: typeof LayoutDashboard; permission?: Permission }[] = [
-  { href: "/", label: "Dashboard", Icon: LayoutDashboard, permission: "dashboard" },
+  { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard, permission: "dashboard" },
   { href: "/products", label: "Products", Icon: Package, permission: "products" },
   { href: "/inventory", label: "Inventory", Icon: Boxes, permission: "inventory" },
   { href: "/listings", label: "Marketplace Listings", Icon: Store, permission: "listings" },
@@ -54,12 +54,12 @@ export default function Sidebar({ user }: { user: SessionUser }) {
 
   return (
     <aside className="fixed inset-y-0 left-0 z-50 flex h-screen w-64 flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-6">
-      <Link href="/" className="mb-8 px-3 text-2xl font-extrabold tracking-tight text-slate-900">
+      <Link href="/dashboard" className="mb-8 px-3 text-2xl font-extrabold tracking-tight text-slate-900">
         Stock<span className="text-blue-600">-CRM</span>
       </Link>
       <nav className="flex flex-col gap-1.5">
         {visibleLinks.map(({ href, label, Icon }) => {
-          const isActive = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+          const isActive = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
               key={href}

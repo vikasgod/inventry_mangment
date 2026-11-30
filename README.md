@@ -17,9 +17,12 @@ This project is a multi-channel inventory CRM foundation for one business: websi
 7. Run `npm run worker` in a second terminal to process sync jobs from MongoDB.
 
 ## Sign-in and operator access
+- Public signup from `/register` creates customer-only accounts. Customers can browse the public storefront at `/` without signing in; adding products requires a customer login. `/cart` and `/profile` are customer-only pages. After login, admins go to `/dashboard`, operators go to their first permitted section, and customers return to the storefront. Admins continue creating operator accounts from **Operator accounts**.
+- The storefront shows non-draft CRM products that have available inventory in the configured active order warehouse. Configure `DEFAULT_ORDER_WAREHOUSE` and make sure product inventory has been initialized for it.
+- Checkout supports Cash on Delivery and Razorpay (INR). Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `.env.local` using Razorpay test credentials during development. Secrets are server-only and must not use a `NEXT_PUBLIC_` prefix. Razorpay checkout creates gateway orders server-side, verifies payment signatures and order amounts, and captures authorized payments before marking orders paid. COD orders remain pending payment.
 - Set `SESSION_SECRET` to a unique random value of at least 32 characters, and configure `ADMIN_USERNAME` and `ADMIN_PASSWORD` before starting the app. The first login with those credentials creates the initial admin if none exists; there are no built-in credentials.
 - App pages and management APIs require login. Customer order placement through `POST /api/orders` is public so a customer or storefront can submit an order without an admin/operator session; reading orders and updating their status remains protected. Sessions are stored in signed, HTTP-only cookies.
-- There is no public signup. An admin can create operator accounts from **Operator accounts** and choose which sections each account may access. Admins always have access to every section. Operators start without Dashboard, Reports, and Integrations access unless the admin explicitly grants it. Permission changes are checked against the database on each API request.
+- An admin can create operator accounts from **Operator accounts** and choose which sections each account may access. Admins always have access to every section. Operators start without Dashboard, Reports, and Integrations access unless the admin explicitly grants it. Permission changes are checked against the database on each API request.
 - To create a strong session secret in PowerShell, run `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` and place the output in `.env.local`; do not commit credentials or secrets to source control.
 
 ## Product images
@@ -33,6 +36,9 @@ This project is a multi-channel inventory CRM foundation for one business: websi
 - Set `INVOICE_COMPANY_NAME`, `INVOICE_GSTIN`, optional `INVOICE_PAN_NUMBER`, and `INVOICE_SHIPPING_FROM_ADDRESS` in `.env.local`. The order page's **Download Invoice** action generates a structured GST invoice PDF with billing/shipping addresses, item-level gross, saved discount (or proportional legacy discount), taxable value, CGST, SGST and totals. Customer billing/shipping fields fall back to the existing order address when distinct addresses were not supplied.
 
 ## Included routes
+- `POST /api/auth/register` — create a customer-only account. `/` is the public storefront; `/cart` and `/profile` require a customer session. `/dashboard` is the CRM dashboard.
+- `/api/storefront/catalog`, `/api/storefront/orders`, and `/api/storefront/profile` — customer-only catalog, checkout, order tracking and profile APIs.
+- `/api/storefront/payments/verify` — verifies and captures Razorpay payments. Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`; never expose the secret in client-side environment variables.
 - `GET/POST /api/products` — list/create products; create supports multipart image upload.
 - `GET/PATCH/DELETE /api/products/:id` — product operations.
 - `GET /api/orders` and `GET/PATCH /api/orders/:id` — protected order management. `POST /api/orders` — public customer order placement; new orders must reference active products by `productId` or SKU and reserve stock from one active warehouse.
@@ -43,7 +49,7 @@ This project is a multi-channel inventory CRM foundation for one business: websi
 
 ## Phase status and production boundary
 - Phase 1: product and inventory foundation — starter APIs and UI included; review stock transactions before production.
-- Phase 2: website storefront, payment processing, full order lifecycle — not complete in this CRM dashboard starter.
+- Phase 2: customer storefront, cart, COD and Razorpay checkout, customer profile and order tracking — implemented; live Razorpay credentials and merchant activation are required for real payments.
 - Phase 3: MongoDB-backed queue, pricing, sync tracking and adapter scaffold — included as foundation.
 - Phase 4: Amazon and Flipkart — real API adapters are not enabled; configure authorized seller API access and implement/validate provider-specific payloads before live use.
 - Phase 5: Meesho — adapter access is account/partner dependent; default is manual/partner-required, not live API sync.

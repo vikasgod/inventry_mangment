@@ -13,6 +13,10 @@ export async function GET() {
     return NextResponse.json({
       user: {
         username: user.username,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        address: user.address,
         role: user.role,
         permissions: user.permissions,
       },

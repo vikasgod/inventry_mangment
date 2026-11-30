@@ -58,6 +58,13 @@ const OrderSchema = new Schema(
       unique: true,
       index: true,
     },
+    customerUserId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      index: true,
+    },
+    razorpayOrderId: { type: String, default: "", index: true },
+    razorpayPaymentId: { type: String, default: "" },
 
     channel: {
       type: String,

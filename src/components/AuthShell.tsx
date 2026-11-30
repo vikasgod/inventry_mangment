@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Sidebar, { type SessionUser } from "@/components/Sidebar";
+import StorefrontNav from "@/components/storefront/StorefrontNav";
 import { permissions, type Permission } from "@/lib/permissions";
 
 const permissionRoutes: Record<(typeof permissions)[number], string> = {
-  dashboard: "/",
+  dashboard: "/dashboard",
   products: "/products",
   inventory: "/inventory",
   listings: "/listings",
@@ -18,7 +19,7 @@ const permissionRoutes: Record<(typeof permissions)[number], string> = {
 };
 
 function routePermission(pathname: string): Permission | "admin" | null {
-  if (pathname === "/") return "dashboard";
+  if (pathname === "/dashboard") return "dashboard";
   if (pathname.startsWith("/users")) return "admin";
   const section = pathname.split("/")[1];
   if (section === "products") return "products";
@@ -37,11 +38,12 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [checked, setChecked] = useState(false);
+  const isPublicPath = pathname === "/" || pathname === "/shop";
 
   useEffect(() => {
     let active = true;
-    setChecked(pathname === "/login");
-    if (pathname === "/login") {
+    setChecked(pathname === "/login" || pathname === "/register" || isPublicPath);
+    if (pathname === "/login" || pathname === "/register") {
       setUser(null);
       return () => { active = false; };
     }
@@ -49,7 +51,12 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
     fetch("/api/auth/session", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) {
-          router.replace("/login");
+          if (isPublicPath) {
+            setUser(null);
+            setChecked(true);
+          } else {
+            router.replace("/login");
+          }
           return null;
         }
         return (await response.json()).user as SessionUser;
@@ -57,6 +64,22 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
       .then((sessionUser) => {
         if (!active || !sessionUser) return;
         setUser(sessionUser);
+        if (isPublicPath) {
+          setChecked(true);
+          return;
+        }
+        if (sessionUser.role === "customer") {
+          if (!["/cart", "/profile"].includes(pathname)) {
+            router.replace("/");
+            return;
+          }
+          setChecked(true);
+          return;
+        }
+        if (["/cart", "/profile"].includes(pathname)) {
+          router.replace("/dashboard");
+          return;
+        }
         const permission = routePermission(pathname);
         const allowed = sessionUser.role === "admin" ||
           permission === null ||
@@ -70,14 +93,38 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
         }
         setChecked(true);
       })
-      .catch(() => router.replace("/login"));
+      .catch(() => {
+        if (isPublicPath) {
+          setUser(null);
+          setChecked(true);
+        } else {
+          router.replace("/login");
+        }
+      });
 
     return () => { active = false; };
-  }, [pathname, router]);
+  }, [isPublicPath, pathname, router]);
 
-  if (pathname === "/login") return children;
+  if (pathname === "/login" || pathname === "/register") return children;
+  if (isPublicPath && checked) {
+    return (
+      <>
+        <StorefrontNav user={user?.role === "customer" ? user : undefined} />
+        <main className="min-h-screen">{children}</main>
+      </>
+    );
+  }
   if (!checked || !user) {
     return <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">Checking access…</div>;
+  }
+
+  if (user.role === "customer") {
+    return (
+      <>
+        <StorefrontNav user={user} />
+        <main className="min-h-screen">{children}</main>
+      </>
+    );
   }
 
   return (

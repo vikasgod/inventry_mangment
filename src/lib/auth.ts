@@ -13,7 +13,11 @@ export class AuthConfigurationError extends Error {}
 export type AuthenticatedUser = {
   _id: unknown;
   username: string;
-  role: "admin" | "operator";
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  role: "admin" | "operator" | "customer";
   permissions: string[];
   isActive: boolean;
 };
@@ -89,7 +93,7 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
 
   await connectDB();
   const user = await User.findById(userId)
-    .select("username role permissions isActive")
+    .select("username name email phone address role permissions isActive")
     .lean<AuthenticatedUser | null>();
 
   return user?.isActive ? user : null;

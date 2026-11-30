@@ -3,6 +3,20 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LockKeyhole, Package } from "lucide-react";
+import Link from "next/link";
+import { permissions, type Permission } from "@/lib/permissions";
+
+const permissionRoutes: Record<Permission, string> = {
+  dashboard: "/dashboard",
+  products: "/products",
+  inventory: "/inventory",
+  listings: "/listings",
+  pricing: "/pricing",
+  orders: "/orders",
+  warehouses: "/warehouses",
+  integrations: "/integrations",
+  reports: "/reports",
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,7 +37,16 @@ export default function LoginPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Unable to sign in.");
-      router.replace("/");
+      const { user } = result;
+      const firstAllowedPage = permissions.find((permission) => user.permissions.includes(permission));
+      const destination = user.role === "customer"
+        ? "/"
+        : user.role === "admin"
+          ? "/dashboard"
+          : firstAllowedPage
+            ? permissionRoutes[firstAllowedPage]
+            : "/access-denied";
+      router.replace(destination);
       router.refresh();
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : "Unable to sign in.");
@@ -37,8 +60,8 @@ export default function LoginPage() {
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/60">
         <div className="mb-8">
           <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-white"><Package /></div>
-          <h1 className="text-2xl font-bold text-slate-900">Sign in to Stock-CRM</h1>
-          <p className="mt-2 text-sm text-slate-500">Use your username and password to manage your workspace.</p>
+          <h1 className="text-2xl font-bold text-slate-900">Welcome back</h1>
+          <p className="mt-2 text-sm text-slate-500">Sign in to shop or manage your Stock-CRM workspace.</p>
         </div>
         <form onSubmit={submit} className="space-y-5">
           <label className="block text-sm font-medium text-slate-700">
@@ -71,7 +94,7 @@ export default function LoginPage() {
           </button>
         </form>
         <p className="mt-6 text-center text-sm text-slate-500">
-          Need an account? Ask your administrator to create an operator account.
+          New customer? <Link href="/register" className="font-semibold text-blue-600 hover:text-blue-700">Create an account</Link>
         </p>
       </div>
     </main>
