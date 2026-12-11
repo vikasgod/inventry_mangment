@@ -15,15 +15,16 @@ export async function GET(request: NextRequest) {
     const estimate = await DeliveryEstimate.findOne({ pincode })
       .select("pincode days")
       .lean();
+    const deliveryEstimate = Array.isArray(estimate) ? estimate[0] : estimate;
 
-    if (!estimate) {
+    if (!deliveryEstimate) {
       return NextResponse.json(
         { message: "Items cannot be delivered to this pincode. Please change your address or pincode." },
         { status: 404 }
       );
     }
 
-    return NextResponse.json({ pincode: estimate.pincode, days: estimate.days });
+    return NextResponse.json({ pincode: deliveryEstimate.pincode, days: deliveryEstimate.days });
   } catch (error) {
     console.error("GET delivery estimate failed:", error);
     return NextResponse.json({ message: "Unable to check delivery for this pincode." }, { status: 500 });
