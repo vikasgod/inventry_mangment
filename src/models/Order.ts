@@ -124,6 +124,10 @@ const OrderSchema = new Schema(
         type: String,
         default: "",
       },
+      pincode: {
+        type: String,
+        default: "",
+      },
       billingAddress: { type: String, default: "" },
       shippingAddress: { type: String, default: "" },
     },

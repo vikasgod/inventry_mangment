@@ -17,6 +17,7 @@ const UserSchema = new Schema(
     email: { type: String, trim: true, lowercase: true, default: "" },
     phone: { type: String, trim: true, default: "" },
     address: { type: String, trim: true, default: "" },
+    pincode: { type: String, trim: true, default: "" },
     role: {
       type: String,
       enum: ["admin", "operator", "customer"],

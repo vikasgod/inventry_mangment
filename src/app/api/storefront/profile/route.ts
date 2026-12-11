@@ -14,6 +14,7 @@ export async function GET() {
       email: user.email,
       phone: user.phone,
       address: user.address,
+      pincode: user.pincode || "",
     },
   });
 }
@@ -29,6 +30,7 @@ export async function PATCH(request: NextRequest) {
     const email = String(body.email || "").trim().toLowerCase();
     const phone = String(body.phone || "").trim();
     const address = String(body.address || "").trim();
+    const pincode = String(body.pincode || "").trim();
     if (
       name.length < 2 ||
       name.length > 100 ||
@@ -36,7 +38,8 @@ export async function PATCH(request: NextRequest) {
       phone.length < 7 ||
       phone.length > 30 ||
       address.length < 8 ||
-      address.length > 500
+      address.length > 500 ||
+      !/^\d{6}$/.test(pincode)
     ) {
       return NextResponse.json({ message: "Enter valid profile and delivery details." }, { status: 400 });
     }
@@ -51,9 +54,9 @@ export async function PATCH(request: NextRequest) {
     }
     const updated = await User.findByIdAndUpdate(
       user._id,
-      { $set: { name, email, phone, address } },
+      { $set: { name, email, phone, address, pincode } },
       { new: true, runValidators: true }
-    ).select("name username email phone address");
+    ).select("name username email phone address pincode");
     if (!updated) {
       return NextResponse.json({ message: "Customer account not found." }, { status: 404 });
     }

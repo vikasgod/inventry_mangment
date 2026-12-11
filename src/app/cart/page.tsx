@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import Image from "next/image";
-import { money, readCart, writeCart, type CartItem } from "@/lib/storefront";
+import { getDeliveryEstimate, money, readCart, writeCart, type CartItem } from "@/lib/storefront";
 
 type CheckoutResponse = {
   order: { id: string; orderNumber: string };
@@ -61,8 +61,43 @@ export default function CartPage() {
   const [paymentMethod, setPaymentMethod] = useState<"COD" | "Razorpay">("COD");
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
+  const [deliveryPincode, setDeliveryPincode] = useState("");
+  const [deliveryDays, setDeliveryDays] = useState<number | null>(null);
+  const [checkingDelivery, setCheckingDelivery] = useState(true);
+  const [deliveryError, setDeliveryError] = useState("");
 
-  useEffect(() => setCart(readCart()), []);
+  useEffect(() => {
+    let active = true;
+    const items = readCart();
+    setCart(items);
+    if (!items.length) {
+      setCheckingDelivery(false);
+      return () => { active = false; };
+    }
+
+    async function loadDeliveryEstimate() {
+      try {
+        const profileResponse = await fetch("/api/storefront/profile", { cache: "no-store" });
+        const profileResult = await profileResponse.json();
+        if (!profileResponse.ok) throw new Error(profileResult.message || "Unable to load your delivery address.");
+        const pincode = String(profileResult.profile?.pincode || "").trim();
+        if (!/^\d{6}$/.test(pincode)) {
+          throw new Error("Add a valid delivery pincode to your profile before placing an order.");
+        }
+        if (active) setDeliveryPincode(pincode);
+        const days = await getDeliveryEstimate(pincode);
+        if (active) setDeliveryDays(days);
+      } catch (deliveryLoadError) {
+        if (active) setDeliveryError(deliveryLoadError instanceof Error ? deliveryLoadError.message : "Unable to check delivery for your address.");
+      } finally {
+        if (active) setCheckingDelivery(false);
+      }
+    }
+
+    void loadDeliveryEstimate();
+    return () => { active = false; };
+  }, []);
+
   const subtotal = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
 
   function updateCart(next: CartItem[]) {
@@ -73,6 +108,10 @@ export default function CartPage() {
   async function placeOrder() {
     if (!cart.length || paying) return;
     setError("");
+    if (deliveryDays === null || deliveryError) {
+      setError(deliveryError || "Delivery is not available for your saved pincode. Please update your delivery address or pincode.");
+      return;
+    }
     setPaying(true);
     let createdOrderId = "";
     let onlineCheckoutStarted = false;
@@ -169,6 +208,20 @@ export default function CartPage() {
         <p className="text-sm font-semibold uppercase tracking-wide text-blue-600">Your selection</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Shopping cart</h1>
       </div>
+      {cart.length > 0 && (
+        <div className={`mb-6 rounded-2xl border p-4 text-sm ${deliveryError ? "border-red-200 bg-red-50 text-red-800" : "border-blue-100 bg-blue-50 text-blue-800"}`}>
+          {checkingDelivery ? (
+            <p role="status">Checking delivery to your saved pincode…</p>
+          ) : deliveryDays !== null ? (
+            <p role="status">Estimated delivery to {deliveryPincode}: {deliveryDays} {deliveryDays === 1 ? "day" : "days"}.</p>
+          ) : (
+            <div>
+              <p role="alert">{deliveryError || "Items cannot be delivered to your pincode. Please change your address or pincode."}</p>
+              <Link href="/profile" className="mt-2 inline-block font-semibold underline underline-offset-2">Change address or pincode</Link>
+            </div>
+          )}
+        </div>
+      )}
       {!cart.length ? (
         <div className="rounded-3xl border border-slate-200 bg-white px-6 py-16 text-center">
           <ShoppingBag className="mx-auto text-slate-300" size={40} />
@@ -187,6 +240,13 @@ export default function CartPage() {
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate font-semibold text-slate-900">{item.name}</h2>
                   <p className="mt-1 text-sm font-semibold text-blue-700">{money(item.price)}</p>
+                  <p className={`mt-2 text-xs font-medium ${deliveryDays !== null ? "text-emerald-700" : "text-red-600"}`}>
+                    {checkingDelivery
+                      ? "Checking delivery estimate…"
+                      : deliveryDays !== null
+                        ? `Estimated delivery in ${deliveryDays} ${deliveryDays === 1 ? "day" : "days"}`
+                        : "Delivery unavailable to saved pincode"}
+                  </p>
                   <div className="mt-4 flex items-center justify-between gap-3">
                     <div className="inline-flex items-center rounded-lg border border-slate-200">
                       <button aria-label={`Decrease ${item.name} quantity`} disabled={item.quantity <= 1} onClick={() => updateCart(cart.map((line) => line.productId === item.productId ? { ...line, quantity: line.quantity - 1 } : line))} className="p-2 text-slate-600 disabled:opacity-40"><Minus size={15} /></button>
@@ -219,8 +279,8 @@ export default function CartPage() {
               </label>
             </fieldset>
             {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-            <button disabled={paying} onClick={() => void placeOrder()} className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
-              {paying ? "Processing…" : paymentMethod === "COD" ? "Place order" : "Pay and place order"}
+            <button disabled={paying || checkingDelivery || deliveryDays === null || !!deliveryError} onClick={() => void placeOrder()} className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
+              {paying ? "Processing…" : deliveryDays === null ? "Delivery unavailable" : paymentMethod === "COD" ? "Place order" : "Pay and place order"}
             </button>
             <p className="mt-3 text-center text-xs leading-5 text-slate-400">Your stock is reserved when the order is placed. Online payments are verified securely.</p>
           </aside>

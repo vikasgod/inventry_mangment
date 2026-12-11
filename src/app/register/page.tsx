@@ -13,6 +13,7 @@ export default function RegisterPage() {
     email: "",
     phone: "",
     address: "",
+    pincode: "",
     password: "",
   });
   const [error, setError] = useState("");
@@ -69,6 +70,9 @@ export default function RegisterPage() {
           </label>
           <label className="text-sm font-medium text-slate-700 sm:col-span-2">Delivery address
             <textarea required minLength={8} maxLength={500} rows={3} value={form.address} onChange={(event) => update("address", event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-blue-500" autoComplete="street-address" />
+          </label>
+          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Delivery pincode
+            <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={form.pincode} onChange={(event) => update("pincode", event.target.value.replace(/\D/g, "").slice(0, 6))} className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-blue-500" autoComplete="postal-code" placeholder="6-digit pincode" />
           </label>
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
           <button disabled={loading} className="rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-60 sm:col-span-2">

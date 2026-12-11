@@ -21,6 +21,7 @@ const permissionRoutes: Record<(typeof permissions)[number], string> = {
 function routePermission(pathname: string): Permission | "admin" | null {
   if (pathname === "/dashboard") return "dashboard";
   if (pathname.startsWith("/users")) return "admin";
+  if (pathname.startsWith("/delivery-estimates")) return "admin";
   const section = pathname.split("/")[1];
   if (section === "products") return "products";
   if (section === "inventory") return "inventory";
@@ -38,7 +39,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [checked, setChecked] = useState(false);
-  const isPublicPath = pathname === "/" || pathname === "/shop";
+  const isPublicPath = pathname === "/" || pathname === "/shop" || pathname.startsWith("/shop/");
 
   useEffect(() => {
     let active = true;

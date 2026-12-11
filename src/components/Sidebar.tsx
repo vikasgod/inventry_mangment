@@ -9,6 +9,7 @@ import {
   ChartNoAxesCombined,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Package,
   Settings,
   ShoppingCart,
@@ -24,7 +25,7 @@ export type SessionUser = {
   permissions: Permission[];
 };
 
-const links: { href: string; label: string; Icon: typeof LayoutDashboard; permission?: Permission }[] = [
+const links: { href: string; label: string; Icon: typeof LayoutDashboard; permission?: Permission; adminOnly?: boolean }[] = [
   { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard, permission: "dashboard" },
   { href: "/products", label: "Products", Icon: Package, permission: "products" },
   { href: "/inventory", label: "Inventory", Icon: Boxes, permission: "inventory" },
@@ -34,14 +35,15 @@ const links: { href: string; label: string; Icon: typeof LayoutDashboard; permis
   { href: "/warehouses", label: "Warehouses", Icon: Warehouse, permission: "warehouses" },
   { href: "/integrations", label: "Integrations", Icon: Settings, permission: "integrations" },
   { href: "/reports", label: "Reports", Icon: ChartNoAxesCombined, permission: "reports" },
-  { href: "/users", label: "Operator accounts", Icon: Users },
+  { href: "/delivery-estimates", label: "Delivery estimates", Icon: MapPin, adminOnly: true },
+  { href: "/users", label: "Operator accounts", Icon: Users, adminOnly: true },
 ];
 
 export default function Sidebar({ user }: { user: SessionUser }) {
   const pathname = usePathname();
   const router = useRouter();
-  const visibleLinks = links.filter(({ permission, href }) =>
-    href === "/users"
+  const visibleLinks = links.filter(({ permission, adminOnly }) =>
+    adminOnly
       ? user.role === "admin"
       : !permission || user.role === "admin" || user.permissions.includes(permission)
   );

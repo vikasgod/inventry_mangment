@@ -34,6 +34,18 @@ export function writeCart(items: CartItem[]) {
   window.dispatchEvent(new Event("storefront-cart-updated"));
 }
 
+export async function getDeliveryEstimate(pincode: string): Promise<number> {
+  const response = await fetch(`/api/storefront/delivery-estimate?pincode=${encodeURIComponent(pincode)}`, {
+    cache: "no-store",
+  });
+  const result = await response.json() as { days?: number; message?: string };
+  if (!response.ok) throw new Error(result.message || "Unable to check delivery for this pincode.");
+  if (typeof result.days !== "number" || !Number.isInteger(result.days)) {
+    throw new Error("The delivery estimate response was invalid.");
+  }
+  return result.days;
+}
+
 export function money(value: number) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",

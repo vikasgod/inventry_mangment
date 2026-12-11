@@ -1,9 +1,13 @@
-import React from 'react'
+import Banner from "./banner";
+import FeaturedProducts from "./featuredProducts";
+import Footer from "./footer";
 
-function LandingWrapper() {
+export default function LandingWrapper() {
   return (
-    <div>LandingWrapper</div>
-  )
+    <div>
+      <Banner />
+      <FeaturedProducts />
+      <Footer />
+    </div>
+  );
 }
-
-export default LandingWrapper

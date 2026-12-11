@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { CheckCircle2, Package, Truck } from "lucide-react";
 import { money } from "@/lib/storefront";
 
-type Profile = { name: string; username: string; email: string; phone: string; address: string };
+type Profile = { name: string; username: string; email: string; phone: string; address: string; pincode: string };
 type CustomerOrder = {
   _id: string;
   orderNumber: string;
@@ -20,7 +20,7 @@ type CustomerOrder = {
 
 export default function ProfilePage() {
   const [orderPlaced, setOrderPlaced] = useState(false);
-  const [profile, setProfile] = useState<Profile>({ name: "", username: "", email: "", phone: "", address: "" });
+  const [profile, setProfile] = useState<Profile>({ name: "", username: "", email: "", phone: "", address: "", pincode: "" });
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -90,6 +90,9 @@ export default function ProfilePage() {
             </label>
             <label className="block text-sm font-medium text-slate-700">Delivery address
               <textarea required minLength={8} maxLength={500} rows={4} value={profile.address} onChange={(event) => setProfile({ ...profile, address: event.target.value })} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-500" />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">Delivery pincode
+              <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={profile.pincode} onChange={(event) => setProfile({ ...profile, pincode: event.target.value.replace(/\D/g, "").slice(0, 6) })} placeholder="6-digit pincode" className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-500" />
             </label>
             {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
             <button disabled={saving} className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60">{saving ? "Saving…" : "Save details"}</button>

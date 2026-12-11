@@ -47,6 +47,7 @@ export async function GET() {
         category: product.category,
         brand: product.brand || "",
         image: product.images?.[0]?.url || "",
+        images: product.images?.map((image) => image.url).filter(Boolean) || [],
         price:
           (websitePriceByProduct.get(String(product._id)) || 0) > 0
             ? Number(websitePriceByProduct.get(String(product._id)))

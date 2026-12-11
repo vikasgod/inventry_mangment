@@ -13,6 +13,7 @@ export async function POST(request: NextRequest) {
     const email = String(body.email || "").trim().toLowerCase();
     const phone = String(body.phone || "").trim();
     const address = String(body.address || "").trim();
+    const pincode = String(body.pincode || "").trim();
     const password = String(body.password || "");
 
     if (
@@ -26,6 +27,7 @@ export async function POST(request: NextRequest) {
       phone.length > 30 ||
       address.length < 8 ||
       address.length > 500 ||
+      !/^\d{6}$/.test(pincode) ||
       password.length < 10
     ) {
       return NextResponse.json(
@@ -51,6 +53,7 @@ export async function POST(request: NextRequest) {
       email,
       phone,
       address,
+      pincode,
       passwordHash: await createPasswordHash(password),
       role: "customer",
       permissions: [],

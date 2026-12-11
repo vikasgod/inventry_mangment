@@ -1,5 +1,5 @@
-import ShopPage from "@/app/shop/page";
+import LandingWrapper from "@/components/home/landingWrapper";
 
 export default function HomePage() {
-  return <ShopPage />;
+  return <LandingWrapper />;
 }

@@ -6,6 +6,7 @@ import Product from "@/models/Product";
 import Inventory from "@/models/Inventory";
 import Pricing from "@/models/Pricing";
 import Order from "@/models/Order";
+import DeliveryEstimate from "@/models/DeliveryEstimate";
 import {
   OrderStockError,
   reserveOrderStock,
@@ -45,6 +46,21 @@ export async function POST(request: NextRequest) {
   let reservationCreated = false;
   try {
     await connectDB();
+    const pincode = String(access.user.pincode || "").trim();
+    if (!/^\d{6}$/.test(pincode)) {
+      return NextResponse.json(
+        { message: "Add a valid delivery pincode to your profile before placing an order." },
+        { status: 409 }
+      );
+    }
+    const deliveryEstimate = await DeliveryEstimate.findOne({ pincode }).select("_id").lean();
+    if (!deliveryEstimate) {
+      return NextResponse.json(
+        { message: "Items cannot be delivered to this pincode. Please change your address or pincode." },
+        { status: 409 }
+      );
+    }
+
     const body = await request.json();
     const paymentMethod = body.paymentMethod;
     if (paymentMethod !== "COD" && paymentMethod !== "Razorpay") {
@@ -178,6 +194,7 @@ export async function POST(request: NextRequest) {
       email: access.user.email,
       phone: access.user.phone,
       address: access.user.address,
+      pincode,
       billingAddress: access.user.address,
       shippingAddress: access.user.address,
     };
