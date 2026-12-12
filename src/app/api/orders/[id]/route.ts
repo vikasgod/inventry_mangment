@@ -9,6 +9,8 @@ import {
   OrderStockError,
   releaseOrderStock,
   reserveOrderStock,
+  reserveVariantStock,
+  restoreVariantStock,
   rollbackOrderStockConsumption,
   type StockAllocation,
   type StockConsumption,
@@ -170,9 +172,11 @@ export async function PATCH(
         (allocation: {
           productId: mongoose.Types.ObjectId;
           quantity: number;
+          variantSku?: string;
         }) => ({
           productId: allocation.productId,
           quantity: allocation.quantity,
+          variantSku: allocation.variantSku || undefined,
         })
       );
 
@@ -226,6 +230,7 @@ export async function PATCH(
             order.warehouse,
             transactionSession
           );
+          await restoreVariantStock(allocations, transactionSession);
           order.inventoryStatus = "released";
         }
 
@@ -290,9 +295,11 @@ export async function PATCH(
         (allocation: {
           productId: mongoose.Types.ObjectId;
           quantity: number;
+          variantSku?: string;
         }) => ({
           productId: allocation.productId,
           quantity: allocation.quantity,
+          variantSku: allocation.variantSku || undefined,
         })
       );
       const previousStatus = order.status;
@@ -342,7 +349,13 @@ export async function PATCH(
           order.inventoryStatus === "reserved" &&
           body.status === "Cancelled"
         ) {
-          await releaseOrderStock(allocations, order.warehouse);
+          await restoreVariantStock(allocations);
+          try {
+            await releaseOrderStock(allocations, order.warehouse);
+          } catch (releaseError) {
+            await reserveVariantStock(allocations);
+            throw releaseError;
+          }
           releasedReservation = true;
           order.inventoryStatus = "released";
         }
@@ -398,6 +411,7 @@ export async function PATCH(
         }
         if (releasedReservation) {
           await reserveOrderStock(allocations, order.warehouse);
+          await reserveVariantStock(allocations);
         }
         return NextResponse.json(
           {

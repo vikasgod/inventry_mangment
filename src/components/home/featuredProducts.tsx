@@ -10,6 +10,7 @@ import type { Swiper as SwiperInstance } from "swiper";
 import "swiper/css";
 import { money } from "@/lib/storefront";
 import AddToCartButton from "@/components/storefront/AddToCartButton";
+import WishlistButton from "@/components/storefront/WishlistButton";
 
 type StoreProduct = {
   id: string;
@@ -22,6 +23,7 @@ type StoreProduct = {
   price: number;
   compareAtPrice: number;
   available: number;
+  variants?: { sku: string; name: string; price: number; stock: number }[];
 };
 
 export default function FeaturedProducts() {
@@ -105,7 +107,7 @@ export default function FeaturedProducts() {
           >
             {products.map((product) => (
               <SwiperSlide key={product.id} className="!h-auto !w-[min(78vw,280px)]">
-                <article className="group h-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+                <article className="group relative h-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
                   <Link href={`/shop/${product.id}`} aria-label={`View ${product.name} details`} className="block">
                     <div className="relative aspect-[4/3] bg-slate-100">
                       {product.image ? (
@@ -121,16 +123,23 @@ export default function FeaturedProducts() {
                       <p className="mt-1 h-10 overflow-hidden text-sm text-slate-500">{product.description || "A quality pick from our collection."}</p>
                     </div>
                   </Link>
+                  <WishlistButton product={product} containerClassName="absolute right-3 top-3 z-10" />
                   <div className="flex items-center justify-between gap-3 p-4 pt-0">
                     <div>
                       <p className="font-bold text-slate-900">{money(product.price)}</p>
                       {product.compareAtPrice > product.price && <p className="text-xs text-slate-400 line-through">{money(product.compareAtPrice)}</p>}
                     </div>
-                    <AddToCartButton
-                      product={product}
-                      isCustomer={isCustomer}
-                      className="group-hover:bg-blue-700"
-                    />
+                    {product.variants?.length ? (
+                      <Link href={`/shop/${product.id}`} className="rounded-xl bg-[#5b35b5] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-[#49308e]">
+                        Choose options
+                      </Link>
+                    ) : (
+                      <AddToCartButton
+                        product={product}
+                        isCustomer={isCustomer}
+                        className="group-hover:bg-blue-700"
+                      />
+                    )}
                   </div>
                 </article>
               </SwiperSlide>

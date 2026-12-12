@@ -2,13 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectDB from "@/lib/mongodb";
 import Order from "@/models/Order";
-import { releaseOrderStock, type StockAllocation } from "@/lib/order-stock";
+import {
+  releaseOrderStock,
+  reserveVariantStock,
+  restoreVariantStock,
+  type StockAllocation,
+} from "@/lib/order-stock";
 import { requireCustomer } from "@/lib/storefront-server";
 
 type Context = { params: Promise<{ id: string }> };
 type CancelOrderSnapshot = {
   _id: mongoose.Types.ObjectId;
-  stockAllocations: { productId: mongoose.Types.ObjectId; quantity: number }[];
+  stockAllocations: { productId: mongoose.Types.ObjectId; quantity: number; variantSku?: string }[];
   warehouse: string;
 };
 
@@ -61,10 +66,17 @@ export async function POST(_request: NextRequest, context: Context) {
     const allocations: StockAllocation[] = order.stockAllocations.map((item) => ({
       productId: item.productId,
       quantity: item.quantity,
+      variantSku: item.variantSku || undefined,
     }));
+    let variantRestored = false;
     try {
+      await restoreVariantStock(allocations);
+      variantRestored = true;
       await releaseOrderStock(allocations, order.warehouse);
     } catch (releaseError) {
+      if (variantRestored) {
+        await reserveVariantStock(allocations);
+      }
       await Order.updateOne(
         {
           _id: order._id,

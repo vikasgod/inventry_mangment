@@ -38,6 +38,10 @@ const OrderItemSchema = new Schema(
       required: true,
       min: 1,
     },
+    variantSku: {
+      type: String,
+      default: "",
+    },
     total: {
       type: Number,
       required: true,
@@ -85,6 +89,10 @@ const OrderSchema = new Schema(
           type: Schema.Types.ObjectId,
           ref: "Product",
           required: true,
+        },
+        variantSku: {
+          type: String,
+          default: "",
         },
         quantity: {
           type: Number,

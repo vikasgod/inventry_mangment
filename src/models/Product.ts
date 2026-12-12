@@ -12,6 +12,10 @@ const VariantSchema = new Schema(
     },
     price: { type: Number, min: 0, required: true },
     stock: { type: Number, min: 0, default: 0 },
+    image: {
+      url: { type: String, default: "" },
+      publicId: { type: String, default: "" },
+    },
   },
   { _id: true }
 );

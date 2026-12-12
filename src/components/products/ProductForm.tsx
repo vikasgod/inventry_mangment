@@ -15,11 +15,13 @@ import {
 type ProductImage = { url: string; publicId: string };
 
 type Variant = {
-  name: string;
   sku: string;
   price: string;
   stock: string;
   color?: string;
+  image?: ProductImage;
+  imageFile?: File;
+  imagePreview?: string;
 };
 
 type Specification = {
@@ -55,6 +57,7 @@ type ProductData = {
     price: number;
     stock: number;
     color?: string;
+    image?: ProductImage;
     attributes?: Record<string, string>;
   }>;
   specifications?: Specification;
@@ -143,11 +146,11 @@ export default function ProductForm({ productId }: { productId?: string }) {
         setImages(p.images || []);
         setVariants(
           (p.variants || []).map((v) => ({
-            name: v.name,
             sku: v.sku,
             price: String(v.price),
             stock: String(v.stock ?? 0),
-            color: v.color || "",
+            color: v.color || v.attributes?.color || v.name || "",
+            image: v.image,
           })),
         );
       } catch (err) {
@@ -216,6 +219,37 @@ export default function ProductForm({ productId }: { productId?: string }) {
     setFiles((current) => current.filter((_, i) => i !== index));
   }
 
+  function chooseVariantImage(index: number, file: File | undefined) {
+    if (!file) return;
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      setError("Variant images must be JPG, PNG or WebP and 5 MB or less.");
+      return;
+    }
+    setError("");
+    setVariants((current) =>
+      current.map((variant, variantIndex) => {
+        if (variantIndex !== index) return variant;
+        if (variant.imagePreview) URL.revokeObjectURL(variant.imagePreview);
+        return {
+          ...variant,
+          imageFile: file,
+          imagePreview: URL.createObjectURL(file),
+        };
+      }),
+    );
+  }
+
+  function removeVariant(index: number) {
+    setVariants((current) => {
+      const variant = current[index];
+      if (variant?.imagePreview) URL.revokeObjectURL(variant.imagePreview);
+      return current.filter((_, variantIndex) => variantIndex !== index);
+    });
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -258,8 +292,17 @@ export default function ProductForm({ productId }: { productId?: string }) {
       return;
     }
 
-    if (variants.some((v) => !v.name.trim() || !v.sku.trim())) {
-      setError("Every variant needs a name and SKU.");
+    if (variants.some((v) => !v.color?.trim() || !v.sku.trim())) {
+      setError("Every variant needs a color and SKU.");
+      return;
+    }
+
+    const variantSkus = variants.map((variant) => variant.sku.trim().toUpperCase());
+    if (
+      variantSkus.some((sku) => sku === form.sku.trim().toUpperCase()) ||
+      new Set(variantSkus).size !== variantSkus.length
+    ) {
+      setError("Variant SKUs must be unique and different from the product SKU.");
       return;
     }
 
@@ -311,6 +354,34 @@ export default function ProductForm({ productId }: { productId?: string }) {
         finalImages = [...finalImages, ...uploadResult.images];
       }
 
+      const variantFiles = variants
+        .map((variant) => variant.imageFile)
+        .filter((file): file is File => Boolean(file));
+      let uploadedVariantImages: ProductImage[] = [];
+
+      for (let offset = 0; offset < variantFiles.length; offset += 8) {
+        const variantUploadData = new FormData();
+        variantFiles.slice(offset, offset + 8).forEach((file) =>
+          variantUploadData.append("images", file),
+        );
+        const variantUploadResponse = await fetch("/api/products/upload", {
+          method: "POST",
+          body: variantUploadData,
+        });
+        const variantUploadResult = await variantUploadResponse.json();
+        if (!variantUploadResponse.ok) {
+          throw new Error(
+            variantUploadResult.message || "Variant image upload failed.",
+          );
+        }
+        uploadedVariantImages = [
+          ...uploadedVariantImages,
+          ...variantUploadResult.images,
+        ];
+      }
+
+      let uploadedVariantIndex = 0;
+
       const payload = {
         ...form,
         name: form.name.trim(),
@@ -325,11 +396,14 @@ export default function ProductForm({ productId }: { productId?: string }) {
         lowStockThreshold: Number(form.lowStockThreshold),
         images: finalImages,
         variants: variants.map((v) => ({
-          name: v.name.trim(),
+          name: v.color?.trim() || "",
           sku: v.sku.trim().toUpperCase(),
           price: Number(v.price),
           stock: Number(v.stock || 0),
           color: v.color?.trim() || undefined,
+          image: v.imageFile
+            ? uploadedVariantImages[uploadedVariantIndex++]
+            : v.image,
         })),
         specifications: {
           modelName: form.specifications.modelName.trim(),
@@ -688,7 +762,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
                   Product Variants
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Add size, color or other variations.
+                  Product details are shared; add color-specific price, SKU and quantity.
                 </p>
               </div>
               <button
@@ -696,7 +770,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
                 onClick={() =>
                   setVariants((current) => [
                     ...current,
-                    { name: "", sku: "", price: form.price, stock: "0" },
+                    { sku: "", price: form.price, stock: "0", color: "" },
                   ])
                 }
                 className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
@@ -714,16 +788,51 @@ export default function ProductForm({ productId }: { productId?: string }) {
                 {variants.map((variant, index) => (
                   <div
                     key={index}
-                    className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2 xl:grid-cols-[1.1fr_1fr_0.8fr_0.7fr_auto]"
+                    className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2 xl:grid-cols-[88px_1fr_1fr_0.8fr_0.7fr_auto]"
                   >
+                    <div className="relative h-16 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                      {variant.imagePreview ? (
+                        <img src={variant.imagePreview} alt={variant.color || "Variant"} className="h-full w-full object-cover" />
+                      ) : variant.image?.url ? (
+                        <Image src={variant.image.url} alt={variant.color || "Variant"} fill unoptimized sizes="88px" className="object-cover" />
+                      ) : (
+                        <label title="Upload variant image" className="flex h-full cursor-pointer flex-col items-center justify-center gap-1 text-blue-600">
+                          <ImagePlus size={19} />
+                          <span className="text-[9px] font-semibold">Upload image</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="sr-only"
+                            onChange={(event) => {
+                              chooseVariantImage(index, event.target.files?.[0]);
+                              event.currentTarget.value = "";
+                            }}
+                          />
+                        </label>
+                      )}
+                      {(variant.imageFile || variant.image?.url) && (
+                        <label className="absolute inset-0 flex cursor-pointer items-end justify-center bg-slate-950/0 pb-1 transition hover:bg-slate-950/20" aria-label="Replace variant image">
+                          <span className="rounded bg-white/90 px-1 text-[9px] font-semibold text-slate-700">Change</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="sr-only"
+                            onChange={(event) => {
+                              chooseVariantImage(index, event.target.files?.[0]);
+                              event.currentTarget.value = "";
+                            }}
+                          />
+                        </label>
+                      )}
+                    </div>
                     <input
-                      aria-label="Variant name"
-                      placeholder="Variant name / Size"
-                      value={variant.name}
+                      aria-label="Variant color"
+                      placeholder="Color"
+                      value={variant.color || ""}
                       onChange={(e) =>
                         setVariants((all) =>
                           all.map((v, i) =>
-                            i === index ? { ...v, name: e.target.value } : v,
+                            i === index ? { ...v, color: e.target.value } : v,
                           ),
                         )
                       }
@@ -758,24 +867,10 @@ export default function ProductForm({ productId }: { productId?: string }) {
                       className={inputClass}
                     />
                     <input
-                      aria-label="Variant color"
-                      type="text"
-                      placeholder="Color"
-                      value={variant.color}
-                      onChange={(e) =>
-                        setVariants((all) =>
-                          all.map((v, i) =>
-                            i === index ? { ...v, color: e.target.value } : v,
-                          ),
-                        )
-                      }
-                      className={inputClass}
-                    />
-                    <input
-                      aria-label="Variant stock"
+                      aria-label="Variant quantity"
                       type="number"
                       min="0"
-                      placeholder="Stock"
+                      placeholder="Quantity"
                       value={variant.stock}
                       onChange={(e) =>
                         setVariants((all) =>
@@ -789,9 +884,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
                     <button
                       type="button"
                       aria-label="Remove variant"
-                      onClick={() =>
-                        setVariants((all) => all.filter((_, i) => i !== index))
-                      }
+                      onClick={() => removeVariant(index)}
                       className="flex h-10 items-center justify-center rounded-lg text-red-500 hover:bg-red-50"
                     >
                       <Trash2 size={16} />

@@ -10,6 +10,8 @@ import type { Swiper as SwiperInstance } from "swiper";
 import "swiper/css";
 import "swiper/css/pagination";
 import AddToCartButton from "@/components/storefront/AddToCartButton";
+import ProductReviews from "@/components/storefront/ProductReviews";
+import WishlistButton from "@/components/storefront/WishlistButton";
 import { getDeliveryEstimate, money } from "@/lib/storefront";
 
 type StoreProduct = {
@@ -35,6 +37,15 @@ type StoreProduct = {
     closure?: string;
     color?: string;
   };
+  variants?: Array<{
+    id: string;
+    name: string;
+    sku: string;
+    price: number;
+    stock: number;
+    color?: string;
+    image?: string;
+  }>;
 };
 
 export default function ProductDetail({ productId }: { productId: string }) {
@@ -48,6 +59,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
   const [checkingDelivery, setCheckingDelivery] = useState(false);
   const [loadingDeliveryAddress, setLoadingDeliveryAddress] = useState(true);
   const [deliveryError, setDeliveryError] = useState("");
+  const [selectedVariantSku, setSelectedVariantSku] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -61,12 +73,19 @@ export default function ProductDetail({ productId }: { productId: string }) {
     setLoadingDeliveryAddress(true);
     setDeliveryError("");
 
-    fetch("/api/storefront/catalog", { cache: "no-store" })
+    fetch("/api/storefront/catalog?includeUnavailable=true", { cache: "no-store" })
       .then(async (response) => {
         const result = await response.json() as { products?: StoreProduct[]; message?: string };
         if (!response.ok) throw new Error(result.message || "Unable to load this product.");
         const foundProduct = result.products?.find((item) => item.id === productId);
-        if (active) setProduct(foundProduct || null);
+        if (active) {
+          setProduct(foundProduct || null);
+          setSelectedVariantSku(
+            foundProduct?.variants?.find((variant) => variant.stock > 0)?.sku ||
+              foundProduct?.variants?.[0]?.sku ||
+              "",
+          );
+        }
       })
       .catch((loadError: unknown) => {
         if (active) setError(loadError instanceof Error ? loadError.message : "Unable to load this product.");
@@ -153,21 +172,30 @@ export default function ProductDetail({ productId }: { productId: string }) {
         <p role={error ? "alert" : undefined} className="mt-2 text-sm text-slate-600">
           {error || "This product may no longer be available."}
         </p>
-        <Link href="/shop" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700">
+        <Link href="/shop" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#5b35b5] px-5 py-3 text-sm font-semibold text-white hover:bg-[#49308e]">
           <ArrowLeft size={16} /> Back to shop
         </Link>
       </div>
     );
   }
 
+  const selectedVariant =
+    product.variants?.find((variant) => variant.sku === selectedVariantSku) ||
+    product.variants?.[0];
+  const displayPrice = selectedVariant?.price ?? product.price;
+  const displayCompareAtPrice = product.compareAtPrice;
+  const displayAvailable = selectedVariant?.stock ?? product.available;
+  const displayImage = selectedVariant?.image || product.image;
+  const galleryImages = selectedVariant?.image ? [selectedVariant.image] : product.images;
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
-      <Link href="/shop" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-blue-700">
+      <Link href="/shop" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-[#5b35b5]">
         <ArrowLeft size={16} /> Back to shop
       </Link>
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-14">
         <div className="relative aspect-square overflow-hidden rounded-3xl bg-slate-100">
-          {product.images.length > 1 ? (
+          {galleryImages.length > 1 ? (
             <Swiper
               modules={[A11y, Pagination]}
               pagination={{ clickable: true }}
@@ -175,7 +203,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
               className="h-full w-full"
               onSwiper={setGallerySwiper}
             >
-              {product.images.map((image, index) => (
+              {galleryImages.map((image, index) => (
                 <SwiperSlide key={`${image}-${index}`} className="relative h-full">
                   <Image
                     src={image}
@@ -188,12 +216,12 @@ export default function ProductDetail({ productId }: { productId: string }) {
                 </SwiperSlide>
               ))}
             </Swiper>
-          ) : product.image ? (
-            <Image src={product.image} alt={product.name} fill unoptimized sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+          ) : displayImage ? (
+            <Image src={displayImage} alt={selectedVariant ? `${product.name} - ${selectedVariant.name}` : product.name} fill unoptimized sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
           ) : (
             <div className="flex h-full items-center justify-center text-sm font-medium text-slate-400">Product image</div>
           )}
-          {product.images.length > 1 && (
+          {galleryImages.length > 1 && (
             <>
               <button
                 type="button"
@@ -218,6 +246,7 @@ export default function ProductDetail({ productId }: { productId: string }) {
               {product.category}
             </span>
           )}
+          <WishlistButton product={product} containerClassName="absolute right-4 top-4 z-10" />
         </div>
 
         <section className="flex flex-col justify-center">
@@ -227,16 +256,58 @@ export default function ProductDetail({ productId }: { productId: string }) {
           <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">{product.name}</h1>
           <p className="mt-3 text-sm text-slate-500">SKU: {product.sku}</p>
           <div className="mt-8 flex items-baseline gap-3">
-            <p className="text-2xl font-bold text-slate-900">{money(product.price)}</p>
-            {product.compareAtPrice > product.price && (
-              <p className="text-base text-slate-400 line-through">{money(product.compareAtPrice)}</p>
+            <p className="text-2xl font-bold text-slate-900">{money(displayPrice)}</p>
+            {displayCompareAtPrice > displayPrice && (
+              <p className="text-base text-slate-400 line-through">{money(displayCompareAtPrice)}</p>
             )}
           </div>
 
           <p className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-emerald-700">
             <PackageCheck size={18} />
-            {product.available} in stock
+            {displayAvailable} in stock
           </p>
+
+          {product.variants && product.variants.length > 0 && (
+            <section className="mt-7">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-900">Available variants</h2>
+                {selectedVariant && (
+                  <span className="text-xs text-slate-500">Selected: {selectedVariant.color || selectedVariant.name}</span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {product.variants.map((variant) => {
+                  const active = variant.sku === selectedVariant?.sku;
+                  return (
+                    <button
+                      type="button"
+                      key={variant.sku}
+                      onClick={() => setSelectedVariantSku(variant.sku)}
+                      disabled={variant.stock <= 0}
+                      className={`flex items-center gap-3 rounded-xl border p-2 text-left transition ${
+                        active
+                          ? "border-[#6d43bf] bg-violet-50 ring-2 ring-violet-100"
+                          : "border-slate-200 bg-white hover:border-violet-300"
+                      } disabled:cursor-not-allowed disabled:opacity-50`}
+                    >
+                      <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                        {variant.image ? (
+                          <Image src={variant.image} alt={variant.name} fill unoptimized sizes="56px" className="object-cover" />
+                        ) : (
+                          <PackageCheck size={18} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-slate-300" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-slate-800">{variant.color || variant.name}</p>
+                        <p className="mt-1 text-xs font-semibold text-[#5b35b5]">{money(variant.price)}</p>
+                        <p className="mt-1 text-[10px] text-slate-400">{variant.stock > 0 ? `${variant.stock} in stock` : "Out of stock"}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           <details open className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-bold text-slate-900 marker:hidden">
@@ -350,12 +421,14 @@ export default function ProductDetail({ productId }: { productId: string }) {
           <AddToCartButton
             product={product}
             isCustomer={isCustomer}
+            variant={selectedVariant}
             label="Add to cart"
             addedLabel="Added to cart"
             className="mt-7 w-full justify-center px-6 py-3.5 text-base sm:w-fit"
           />
         </section>
       </div>
+      <ProductReviews productId={product.id} isCustomer={isCustomer} />
     </div>
   );
 }

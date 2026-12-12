@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Sidebar, { type SessionUser } from "@/components/Sidebar";
 import StorefrontNav from "@/components/storefront/StorefrontNav";
+import { WishlistProvider } from "@/components/storefront/WishlistProvider";
 import { permissions, type Permission } from "@/lib/permissions";
 
 const permissionRoutes: Record<(typeof permissions)[number], string> = {
@@ -111,10 +112,12 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
   if (pathname === "/login" || pathname === "/register") return children;
   if (isPublicPath && checked) {
     return (
-      <>
-        <StorefrontNav user={user?.role === "customer" ? user : undefined} />
-        <main className="min-h-screen">{children}</main>
-      </>
+      <WishlistProvider isCustomer={user?.role === "customer"}>
+        <>
+          <StorefrontNav user={user?.role === "customer" ? user : undefined} />
+          <main className="min-h-screen">{children}</main>
+        </>
+      </WishlistProvider>
     );
   }
   if (!checked || !user) {
@@ -123,10 +126,12 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
 
   if (user.role === "customer") {
     return (
-      <>
-        <StorefrontNav user={user} />
-        <main className="min-h-screen">{children}</main>
-      </>
+      <WishlistProvider isCustomer>
+        <>
+          <StorefrontNav user={user} />
+          <main className="min-h-screen">{children}</main>
+        </>
+      </WishlistProvider>
     );
   }
 

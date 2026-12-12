@@ -24,12 +24,81 @@ export type StockConsumption = {
 export type StockAllocation = {
   productId: mongoose.Types.ObjectId;
   quantity: number;
+  variantSku?: string;
 };
 
 export class OrderStockError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "OrderStockError";
+  }
+}
+
+function exactSkuPattern(sku: string) {
+  const escaped = sku.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return { $regex: `^${escaped}$`, $options: "i" };
+}
+
+export async function reserveVariantStock(
+  allocations: StockAllocation[],
+  session?: ClientSession
+) {
+  const reserved: StockAllocation[] = [];
+  try {
+    for (const allocation of allocations) {
+      if (!allocation.variantSku) continue;
+      const result = await Product.updateOne(
+        {
+          _id: allocation.productId,
+          variants: {
+            $elemMatch: {
+              sku: exactSkuPattern(allocation.variantSku),
+              stock: { $gte: allocation.quantity },
+            },
+          },
+        },
+        { $inc: { "variants.$.stock": -allocation.quantity } },
+        session ? { session } : {}
+      );
+      if (result.modifiedCount !== 1) {
+        throw new OrderStockError(
+          `Insufficient stock for variant ${allocation.variantSku}.`
+        );
+      }
+      reserved.push(allocation);
+    }
+  } catch (error) {
+    if (!session) await restoreVariantStock(reserved);
+    throw error;
+  }
+}
+
+export async function restoreVariantStock(
+  allocations: StockAllocation[],
+  session?: ClientSession
+) {
+  const restored: StockAllocation[] = [];
+  try {
+    for (const allocation of [...allocations].reverse()) {
+      if (!allocation.variantSku) continue;
+      const result = await Product.updateOne(
+        {
+          _id: allocation.productId,
+          "variants.sku": exactSkuPattern(allocation.variantSku),
+        },
+        { $inc: { "variants.$.stock": allocation.quantity } },
+        session ? { session } : {}
+      );
+      if (result.modifiedCount !== 1) {
+        throw new OrderStockError(
+          `Could not restore stock for variant ${allocation.variantSku}.`
+        );
+      }
+      restored.push(allocation);
+    }
+  } catch (error) {
+    if (!session) await reserveVariantStock(restored);
+    throw error;
   }
 }
 

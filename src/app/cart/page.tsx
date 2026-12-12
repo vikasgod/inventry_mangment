@@ -37,6 +37,11 @@ type RazorpayOptions = {
   modal: { ondismiss: () => void };
 };
 
+function isSameCartLine(left: CartItem, right: CartItem) {
+  return left.productId === right.productId &&
+    (left.variantSku || "") === (right.variantSku || "");
+}
+
 declare global {
   interface Window {
     Razorpay?: new (options: RazorpayOptions) => { open: () => void };
@@ -122,7 +127,7 @@ export default function CartPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paymentMethod,
-          items: cart.map(({ productId, quantity }) => ({ productId, quantity })),
+          items: cart.map(({ productId, variantSku, quantity }) => ({ productId, variantSku, quantity })),
         }),
       });
       const result = await response.json() as CheckoutResponse & { message?: string };
@@ -233,7 +238,7 @@ export default function CartPage() {
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
           <section className="space-y-3">
             {cart.map((item) => (
-              <article key={item.productId} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-4">
+              <article key={`${item.productId}:${item.variantSku || "base"}`} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-slate-100">
                   {item.image ? <Image src={item.image} alt="" fill unoptimized sizes="96px" className="object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-slate-400">Product</div>}
                 </div>
@@ -249,11 +254,11 @@ export default function CartPage() {
                   </p>
                   <div className="mt-4 flex items-center justify-between gap-3">
                     <div className="inline-flex items-center rounded-lg border border-slate-200">
-                      <button aria-label={`Decrease ${item.name} quantity`} disabled={item.quantity <= 1} onClick={() => updateCart(cart.map((line) => line.productId === item.productId ? { ...line, quantity: line.quantity - 1 } : line))} className="p-2 text-slate-600 disabled:opacity-40"><Minus size={15} /></button>
+                      <button aria-label={`Decrease ${item.name} quantity`} disabled={item.quantity <= 1} onClick={() => updateCart(cart.map((line) => isSameCartLine(line, item) ? { ...line, quantity: line.quantity - 1 } : line))} className="p-2 text-slate-600 disabled:opacity-40"><Minus size={15} /></button>
                       <span className="min-w-8 text-center text-sm font-semibold">{item.quantity}</span>
-                      <button aria-label={`Increase ${item.name} quantity`} disabled={item.quantity >= (item.available || 99)} onClick={() => updateCart(cart.map((line) => line.productId === item.productId ? { ...line, quantity: line.quantity + 1 } : line))} className="p-2 text-slate-600 disabled:opacity-40"><Plus size={15} /></button>
+                      <button aria-label={`Increase ${item.name} quantity`} disabled={item.quantity >= (item.available || 99)} onClick={() => updateCart(cart.map((line) => isSameCartLine(line, item) ? { ...line, quantity: line.quantity + 1 } : line))} className="p-2 text-slate-600 disabled:opacity-40"><Plus size={15} /></button>
                     </div>
-                    <button onClick={() => updateCart(cart.filter((line) => line.productId !== item.productId))} className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"><Trash2 size={14} />Remove</button>
+                    <button onClick={() => updateCart(cart.filter((line) => !isSameCartLine(line, item)))} className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"><Trash2 size={14} />Remove</button>
                   </div>
                 </div>
               </article>

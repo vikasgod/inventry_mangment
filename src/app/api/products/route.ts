@@ -227,6 +227,26 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    if (variantSkus.includes(sku)) {
+      return NextResponse.json(
+        { message: "Variant SKUs must be different from the product SKU." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      variants.some((variant: { image?: { url?: string; publicId?: string } }) =>
+        variant.image != null &&
+        (typeof variant.image.url !== "string" ||
+          !variant.image.url.startsWith("https://") ||
+          typeof variant.image.publicId !== "string")
+      )
+    ) {
+      return NextResponse.json(
+        { message: "Variant images must have valid uploaded image URLs." },
+        { status: 400 }
+      );
+    }
 
     const normalizedVariants = variants.map(
       (v: {
@@ -235,12 +255,18 @@ export async function POST(request: NextRequest) {
         price: number;
         stock?: number;
         attributes?: Record<string, string>;
+        color?: string;
+        image?: { url?: string; publicId?: string };
       }) => ({
         name: String(v.name || "").trim(),
         sku: String(v.sku).trim().toUpperCase(),
         price: Number(v.price),
         stock: Number(v.stock ?? 0),
-        attributes: v.attributes || {},
+        attributes: v.attributes || (v.color ? { color: String(v.color) } : {}),
+        image:
+          v.image && typeof v.image.url === "string" && v.image.url.startsWith("https://")
+            ? { url: v.image.url, publicId: String(v.image.publicId || "") }
+            : { url: "", publicId: "" },
       })
     );
 

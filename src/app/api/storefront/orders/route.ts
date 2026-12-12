@@ -10,6 +10,8 @@ import DeliveryEstimate from "@/models/DeliveryEstimate";
 import {
   OrderStockError,
   reserveOrderStock,
+  reserveVariantStock,
+  restoreVariantStock,
   releaseOrderStock,
   type StockAllocation,
 } from "@/lib/order-stock";
@@ -44,6 +46,7 @@ export async function POST(request: NextRequest) {
   let allocations: StockAllocation[] = [];
   let warehouse = "";
   let reservationCreated = false;
+  let variantReservationCreated = false;
   try {
     await connectDB();
     const pincode = String(access.user.pincode || "").trim();
@@ -69,7 +72,8 @@ export async function POST(request: NextRequest) {
     if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 50) {
       return NextResponse.json({ message: "Your cart is empty or contains too many items." }, { status: 400 });
     }
-    const requested = new Map<string, number>();
+    const requestedLines = new Map<string, { productId: string; variantSku: string; quantity: number }>();
+    const requestedByProduct = new Map<string, number>();
     for (const item of body.items) {
       if (!mongoose.isValidObjectId(item?.productId)) {
         return NextResponse.json({ message: "A cart product is no longer valid." }, { status: 400 });
@@ -79,19 +83,24 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ message: "Product quantities must be between 1 and 99." }, { status: 400 });
       }
       const id = String(item.productId);
-      requested.set(id, (requested.get(id) || 0) + quantity);
-      if (requested.get(id)! > 99) {
+      const variantSku = typeof item.variantSku === "string" ? item.variantSku.trim().toUpperCase() : "";
+      const lineKey = `${id}:${variantSku}`;
+      const lineQuantity = (requestedLines.get(lineKey)?.quantity || 0) + quantity;
+      requestedLines.set(lineKey, { productId: id, variantSku, quantity: lineQuantity });
+      const productQuantity = (requestedByProduct.get(id) || 0) + quantity;
+      requestedByProduct.set(id, productQuantity);
+      if (lineQuantity > 99 || productQuantity > 99) {
         return NextResponse.json({ message: "Product quantities must be between 1 and 99." }, { status: 400 });
       }
     }
 
     warehouse = await resolveStoreWarehouse();
     const products = await Product.find({
-      _id: { $in: [...requested.keys()] },
+      _id: { $in: [...requestedByProduct.keys()] },
       isArchived: { $ne: true },
       status: { $ne: "Draft" },
     })
-      .select("name sku category images price cgstRate sgstRate costPrice")
+      .select("name sku category images price cgstRate sgstRate costPrice variants")
       .lean<{
         _id: mongoose.Types.ObjectId;
         name: string;
@@ -101,8 +110,15 @@ export async function POST(request: NextRequest) {
         cgstRate?: number;
         sgstRate?: number;
         costPrice?: number;
+        variants?: Array<{
+          name: string;
+          sku: string;
+          price: number;
+          stock: number;
+          image?: { url?: string };
+        }>;
       }[]>();
-    if (products.length !== requested.size) {
+    if (products.length !== requestedByProduct.size) {
       return NextResponse.json({ message: "One or more products are no longer available on the website." }, { status: 409 });
     }
     const [inventory, pricing] = await Promise.all([
@@ -123,22 +139,41 @@ export async function POST(request: NextRequest) {
     const priceByProduct = new Map(
       pricing.map((row) => [String(row.productId), Number(row.prices?.Website)])
     );
-    const items = products.map((product) => {
+    const productById = new Map(products.map((product) => [String(product._id), product]));
+    const items = [...requestedLines.values()].map((line) => {
+      const product = productById.get(line.productId)!;
       const productId = String(product._id);
-      const quantity = requested.get(productId)!;
+      const quantity = line.quantity;
       const available = availableByProduct.get(productId) || 0;
-      if (quantity > available) {
+      if (requestedByProduct.get(productId)! > available) {
         throw new OrderStockError(`Only ${available} unit(s) are currently available for ${product.name}.`);
       }
+      const variant = line.variantSku
+        ? product.variants?.find((item) => item.sku.trim().toUpperCase() === line.variantSku)
+        : undefined;
+      if (product.variants?.length && !line.variantSku) {
+        throw new OrderStockError(`Choose a variant for ${product.name} before checkout.`);
+      }
+      if (line.variantSku && !variant) {
+        throw new OrderStockError(`The selected variant for ${product.name} is no longer available.`);
+      }
+      if (variant && quantity > Number(variant.stock)) {
+        throw new OrderStockError(`Only ${Number(variant.stock)} unit(s) are available for ${variant.name}.`);
+      }
       const websitePrice = priceByProduct.get(productId) || 0;
-      const price = websitePrice > 0 ? websitePrice : Number(product.price);
+      const price = variant
+        ? Number(variant.price)
+        : websitePrice > 0
+          ? websitePrice
+          : Number(product.price);
       const total = roundMoney(price * quantity);
       return {
         productId: product._id,
-        name: product.name,
-        sku: product.sku,
-        image: product.images?.[0]?.url || "",
-        variant: "",
+        name: variant ? `${product.name} - ${variant.name}` : product.name,
+        sku: variant?.sku || product.sku,
+        image: variant?.image?.url || product.images?.[0]?.url || "",
+        variant: variant?.name || "",
+        variantSku: variant?.sku || "",
         price,
         unitCost: Number(product.costPrice) || undefined,
         quantity,
@@ -185,9 +220,12 @@ export async function POST(request: NextRequest) {
     allocations = items.map((item) => ({
       productId: item.productId,
       quantity: item.quantity,
+      variantSku: item.variantSku || undefined,
     }));
     await reserveOrderStock(allocations, warehouse);
     reservationCreated = true;
+    await reserveVariantStock(allocations);
+    variantReservationCreated = true;
 
     const customer = {
       name: access.user.name || access.user.username,
@@ -239,6 +277,13 @@ export async function POST(request: NextRequest) {
         await releaseOrderStock(allocations, warehouse);
       } catch (releaseError) {
         console.error("Failed to release stock after storefront checkout error:", releaseError);
+      }
+      if (variantReservationCreated) {
+        try {
+          await restoreVariantStock(allocations);
+        } catch (restoreError) {
+          console.error("Failed to restore variant stock after storefront checkout error:", restoreError);
+        }
       }
     }
     if (error instanceof OrderStockError) {

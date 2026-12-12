@@ -12,6 +12,13 @@ type AddToCartProduct = Pick<CartItem, "name" | "price" | "image" | "available">
 type AddToCartButtonProps = {
   product: AddToCartProduct;
   isCustomer: boolean;
+  variant?: {
+    name: string;
+    sku: string;
+    price: number;
+    stock: number;
+    image?: string;
+  };
   label?: string;
   addedLabel?: string;
   className?: string;
@@ -20,36 +27,49 @@ type AddToCartButtonProps = {
 export default function AddToCartButton({
   product,
   isCustomer,
+  variant,
   label = "Add",
   addedLabel = "Added",
   className = "",
 }: AddToCartButtonProps) {
   const [added, setAdded] = useState(false);
   const [loginPrompt, setLoginPrompt] = useState(false);
+  const available = variant?.stock ?? product.available;
 
   function addToCart() {
+    if (available < 1) return;
     if (!isCustomer) {
       setLoginPrompt(true);
       return;
     }
 
     const cart = readCart();
-    const existing = cart.find((item) => item.productId === product.id);
+    const name = variant ? `${product.name} - ${variant.name}` : product.name;
+    const price = variant?.price ?? product.price;
+    const image = variant?.image || product.image;
+    const existing = cart.find(
+      (item) =>
+        item.productId === product.id &&
+        item.variantSku === (variant?.sku || undefined),
+    );
     const updated: CartItem[] = existing
       ? cart.map((item) => item.productId === product.id
+        && item.variantSku === (variant?.sku || undefined)
           ? {
               ...item,
-              price: product.price,
-              available: product.available,
-              quantity: Math.min(item.quantity + 1, product.available),
+              price,
+              available,
+              quantity: Math.min(item.quantity + 1, available),
             }
           : item)
       : [...cart, {
           productId: product.id,
-          name: product.name,
-          price: product.price,
-          image: product.image,
-          available: product.available,
+          name,
+          variantSku: variant?.sku,
+          variantName: variant?.name,
+          price,
+          image,
+          available,
           quantity: 1,
         }];
 
@@ -63,10 +83,11 @@ export default function AddToCartButton({
       <button
         type="button"
         onClick={addToCart}
-        className={`inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 ${className}`}
+        disabled={available < 1}
+        className={`inline-flex items-center gap-2 rounded-xl bg-[#5b35b5] px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-[#49308e] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       >
         <ShoppingCart size={16} />
-        {added ? addedLabel : label}
+        {available < 1 ? "Out of stock" : added ? addedLabel : label}
       </button>
 
       {loginPrompt && (

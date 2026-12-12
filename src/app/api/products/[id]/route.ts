@@ -163,6 +163,8 @@ export async function PATCH(request: NextRequest, context: Context) {
         price?: number;
         stock?: number;
         attributes?: Record<string, string>;
+        color?: string;
+        image?: { url?: string; publicId?: string };
       }>;
 
       const normalizedSkus = variants.map((v) =>
@@ -183,13 +185,35 @@ export async function PATCH(request: NextRequest, context: Context) {
       ) {
         return NextResponse.json({ message: "Please check variant names, SKUs, prices and stock." }, { status: 400 });
       }
+      if (new Set(normalizedSkus).size !== normalizedSkus.length) {
+        return NextResponse.json({ message: "Variant SKUs must be unique within this product." }, { status: 400 });
+      }
+
+      const currentProduct = await Product.findById(id).select("sku").lean<{ sku: string } | null>();
+      if (currentProduct && normalizedSkus.includes(currentProduct.sku.toUpperCase())) {
+        return NextResponse.json({ message: "Variant SKUs must be different from the product SKU." }, { status: 400 });
+      }
+      if (
+        variants.some((variant) =>
+          variant.image != null &&
+          (typeof variant.image.url !== "string" ||
+            !variant.image.url.startsWith("https://") ||
+            typeof variant.image.publicId !== "string")
+        )
+      ) {
+        return NextResponse.json({ message: "Variant images must have valid uploaded image URLs." }, { status: 400 });
+      }
 
       update.variants = variants.map((v) => ({
         name: String(v.name).trim(),
         sku: String(v.sku).trim().toUpperCase(),
         price: Number(v.price),
         stock: Number(v.stock ?? 0),
-        attributes: v.attributes || {},
+        attributes: v.attributes || (v.color ? { color: String(v.color) } : {}),
+        image:
+          v.image && typeof v.image.url === "string" && v.image.url.startsWith("https://")
+            ? { url: v.image.url, publicId: String(v.image.publicId || "") }
+            : { url: "", publicId: "" },
       }));
     }
 

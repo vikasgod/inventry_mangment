@@ -18,6 +18,10 @@ const UserSchema = new Schema(
     phone: { type: String, trim: true, default: "" },
     address: { type: String, trim: true, default: "" },
     pincode: { type: String, trim: true, default: "" },
+    wishlist: {
+      type: [{ type: Schema.Types.ObjectId, ref: "Product" }],
+      default: [],
+    },
     role: {
       type: String,
       enum: ["admin", "operator", "customer"],

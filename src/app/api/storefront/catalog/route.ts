@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
 import Inventory from "@/models/Inventory";
@@ -7,8 +7,9 @@ import { resolveStoreWarehouse } from "@/lib/storefront-server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const includeUnavailable = request.nextUrl.searchParams.get("includeUnavailable") === "true";
     await connectDB();
     const warehouse = await resolveStoreWarehouse();
     const [products, inventory] = await Promise.all([
@@ -16,7 +17,7 @@ export async function GET() {
         isArchived: { $ne: true },
         status: { $ne: "Draft" },
       })
-        .select("name description sku category brand images price compareAtPrice stock specifications")
+        .select("name description sku category brand images price compareAtPrice stock specifications variants")
         .sort({ createdAt: -1 })
         .lean(),
       Inventory.find({ warehouse }).select("productId onHand reserved").lean(),
@@ -47,6 +48,15 @@ export async function GET() {
         category: product.category,
         brand: product.brand || "",
         specifications: product.specifications || {},
+        variants: (product.variants || []).map((variant: any) => ({
+          id: String(variant._id || ""),
+          name: variant.name,
+          sku: variant.sku,
+          price: Number(variant.price),
+          stock: Number(variant.stock),
+          color: variant.attributes?.color || variant.color || "",
+          image: variant.image?.url || "",
+        })),
         image: product.images?.[0]?.url || "",
         images: product.images?.map((image:any) => image.url).filter(Boolean) || [],
         price:
@@ -56,7 +66,7 @@ export async function GET() {
         compareAtPrice: Number(product.compareAtPrice || 0),
         available: stockByProduct.get(String(product._id)) || 0,
       }))
-      .filter((product) => product.available > 0);
+      .filter((product) => includeUnavailable || product.available > 0);
 
     return NextResponse.json({ products: result });
   } catch (error) {

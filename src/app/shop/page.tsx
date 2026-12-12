@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Search, ShoppingCart, X } from "lucide-react";
 import Image from "next/image";
 import { money, readCart, writeCart, type CartItem } from "@/lib/storefront";
+import WishlistButton from "@/components/storefront/WishlistButton";
 
 type StoreProduct = {
   id: string;
@@ -17,6 +18,7 @@ type StoreProduct = {
   price: number;
   compareAtPrice: number;
   available: number;
+  variants?: { sku: string; name: string; price: number; stock: number }[];
 };
 
 export default function ShopPage() {
@@ -130,6 +132,7 @@ export default function ShopPage() {
               <div className="relative aspect-[4/3] bg-slate-100">
                 {product.image ? <Image src={product.image} alt={product.name} fill unoptimized sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw" className="object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center text-sm font-medium text-slate-400">Product image</div>}
                 <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-slate-700">{product.category}</span>
+                <WishlistButton product={product} containerClassName="absolute right-3 top-3 z-10" />
               </div>
               <div className="p-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{product.brand || product.sku}</p>
@@ -137,7 +140,11 @@ export default function ShopPage() {
                 <p className="mt-1 h-10 overflow-hidden text-sm text-slate-500">{product.description || "A quality pick from our collection."}</p>
                 <div className="mt-4 flex items-center justify-between gap-3">
                   <div><p className="font-bold text-slate-900">{money(product.price)}</p>{product.compareAtPrice > product.price && <p className="text-xs text-slate-400 line-through">{money(product.compareAtPrice)}</p>}</div>
-                  <button onClick={() => addToCart(product)} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"><ShoppingCart size={16} />{addedId === product.id ? "Added" : "Add"}</button>
+                  {product.variants?.length ? (
+                    <Link href={`/shop/${product.id}`} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700">Choose options</Link>
+                  ) : (
+                    <button onClick={() => addToCart(product)} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"><ShoppingCart size={16} />{addedId === product.id ? "Added" : "Add"}</button>
+                  )}
                 </div>
                 <p className="mt-3 text-xs text-emerald-700">{product.available} in stock</p>
               </div>

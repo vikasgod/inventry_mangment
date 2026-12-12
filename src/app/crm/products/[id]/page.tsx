@@ -111,7 +111,7 @@ export default function ProductDetailsPage({
           {error || "Product not found."}
         </p>
         <Link
-          href="/products"
+          href="/crm/products"
           className="mt-4 inline-block text-sm text-blue-600"
         >
           Back to products
@@ -124,7 +124,7 @@ export default function ProductDetailsPage({
     <main className="min-h-screen space-y-5 bg-[#f4f7fc] p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-3">
         <Link
-          href="/products"
+          href="/crm/products"
           className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white"
         >
           <ArrowLeft size={17} />
@@ -134,7 +134,7 @@ export default function ProductDetailsPage({
           <p className="mt-1 text-sm text-slate-500">SKU: {product.sku}</p>
         </div>
         <Link
-          href={`/products/${product._id}/edit`}
+          href={`/crm/products/${product._id}/edit`}
           className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
         >
           <Pencil size={15} />
