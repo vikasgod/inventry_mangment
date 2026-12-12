@@ -52,6 +52,18 @@ const ProductSchema = new Schema(
 
     variants: { type: [VariantSchema], default: [] },
 
+    specifications: {
+      modelName: { type: String, default: "" },
+      numberOfComp: { type: Number, min: 0, default: 0 },
+      waterResistance: { type: String, default: "" },
+      material: { type: String, default: "" },
+      numberOfPockets: { type: Number, min: 0, default: 0 },
+      width: { type: String, default: "" },
+      height: { type: String, default: "" },
+      closure: { type: String, default: "" },
+      color: { type: String, default: "" },
+    },
+
     channels: {
       type: [String],
       enum: ["Website", "Amazon", "Flipkart", "Meesho"],

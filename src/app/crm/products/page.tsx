@@ -536,15 +536,15 @@ export default function ProductsPage() {
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-1">
                         <Link
-                          href={`/products/${product.id}/edit`}
+                          href={`/crm/products/${product.id}/edit`}
                           title="Edit product"
                           className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600"
                         >
                           <Pencil size={15} />
                         </Link>
                         <Link
-                          href={`/products/${product.id}`}
-                          title="Edit product"
+                          href={`/crm/products/${product.id}`}
+                          title="View product"
                           className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600"
                         >
                           <Eye size={15} />

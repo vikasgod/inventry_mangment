@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, PackageCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, PackageCheck } from "lucide-react";
 import { A11y, Pagination } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperInstance } from "swiper";
@@ -24,6 +24,17 @@ type StoreProduct = {
   price: number;
   compareAtPrice: number;
   available: number;
+  specifications?: {
+    modelName?: string;
+    numberOfComp?: number;
+    waterResistance?: string;
+    material?: string;
+    numberOfPockets?: number;
+    width?: string;
+    height?: string;
+    closure?: string;
+    color?: string;
+  };
 };
 
 export default function ProductDetail({ productId }: { productId: string }) {
@@ -215,10 +226,6 @@ export default function ProductDetail({ productId }: { productId: string }) {
           </p>
           <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">{product.name}</h1>
           <p className="mt-3 text-sm text-slate-500">SKU: {product.sku}</p>
-          <p className="mt-6 whitespace-pre-line text-base leading-7 text-slate-600">
-            {product.description || "A quality pick from our collection."}
-          </p>
-
           <div className="mt-8 flex items-baseline gap-3">
             <p className="text-2xl font-bold text-slate-900">{money(product.price)}</p>
             {product.compareAtPrice > product.price && (
@@ -230,6 +237,95 @@ export default function ProductDetail({ productId }: { productId: string }) {
             <PackageCheck size={18} />
             {product.available} in stock
           </p>
+
+          <details open className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-bold text-slate-900 marker:hidden">
+              All details
+              <ChevronDown size={18} className="text-slate-400" />
+            </summary>
+            <div className="border-t border-slate-100 px-5">
+              <details open className="border-b border-slate-100">
+                <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-sm font-semibold text-slate-800 marker:hidden">
+                  Highlights
+                  <ChevronDown size={16} className="text-slate-400" />
+                </summary>
+                <dl className="mb-4 grid gap-x-6 gap-y-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
+                  {[
+                    ["Number of Compartments", product.specifications?.numberOfComp],
+                    ["Material", product.specifications?.material],
+                    ["Number of Pockets", product.specifications?.numberOfPockets],
+                    ["Color", product.specifications?.color],
+                  ].filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== "").map(([label, value]) => (
+                    <div key={String(label)} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+                      <dt className="text-slate-500">{label}</dt>
+                      <dd className="font-semibold text-slate-800">{String(value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+              <details className="border-b border-slate-100">
+                <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-sm font-semibold text-slate-800 marker:hidden">
+                  Specification
+                  <ChevronDown size={16} className="text-slate-400" />
+                </summary>
+                <dl className="mb-4 grid gap-x-6 gap-y-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
+                  {[
+                    ["Model Name", product.specifications?.modelName],
+                    ["Category", product.category],
+                    ["Number of Compartments", product.specifications?.numberOfComp],
+                    ["Water Resistance", product.specifications?.waterResistance],
+                    ["Material", product.specifications?.material],
+                    ["Number of Pockets", product.specifications?.numberOfPockets],
+                    ["Width", product.specifications?.width],
+                    ["Height", product.specifications?.height],
+                    ["Closure", product.specifications?.closure],
+                    ["Color", product.specifications?.color],
+                    ["SKU", product.sku],
+                  ].filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== "").map(([label, value]) => (
+                    <div key={String(label)} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+                      <dt className="text-slate-500">{label}</dt>
+                      <dd className="font-semibold text-slate-800">{String(value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+
+              <details className="border-b border-slate-100">
+                <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-sm font-semibold text-slate-800 marker:hidden">
+                  Description
+                  <ChevronDown size={16} className="text-slate-400" />
+                </summary>
+                <p className="mb-4 whitespace-pre-line text-sm leading-6 text-slate-600">
+                  {product.description || "A quality pick from our collection."}
+                </p>
+              </details>
+
+              <details className="border-b border-slate-100">
+                <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-sm font-semibold text-slate-800 marker:hidden">
+                  Manufacture info
+                  <ChevronDown size={16} className="text-slate-400" />
+                </summary>
+                <dl className="mb-4 grid gap-3 rounded-xl bg-slate-50 p-4 text-sm">
+                  <div className="grid grid-cols-[120px_1fr] gap-3">
+                    <dt className="text-slate-500">Brand</dt>
+                    <dd className="font-semibold text-slate-800">{product.brand || "Not specified"}</dd>
+                  </div>
+                  <div className="grid grid-cols-[120px_1fr] gap-3">
+                    <dt className="text-slate-500">Product SKU</dt>
+                    <dd className="font-semibold text-slate-800">{product.sku}</dd>
+                  </div>
+                  <div className="grid grid-cols-[120px_1fr] gap-3">
+                    <dt className="text-slate-500">Country of Origin</dt>
+                    <dd className="font-semibold text-slate-800">India</dd>
+                  </div>
+                  <div className="grid grid-cols-[120px_1fr] gap-3">
+                    <dt className="text-slate-500">Name of address and manufacturer</dt>                                                   
+                    <dd className="font-semibold text-slate-800">{product.brand}</dd>
+                  </div>
+                </dl>
+              </details>
+            </div>
+          </details>
 
           <section className="mt-7 max-w-md rounded-2xl border border-slate-200 bg-white p-4">
             <h2 className="text-sm font-semibold text-slate-800">Delivery estimate</h2>

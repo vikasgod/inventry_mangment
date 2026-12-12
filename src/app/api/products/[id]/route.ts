@@ -75,6 +75,7 @@ export async function PATCH(request: NextRequest, context: Context) {
       "sgstRate",
       "lowStockThreshold",
       "variants",
+      "specifications",
       "channels",
     ];
 
@@ -190,6 +191,34 @@ export async function PATCH(request: NextRequest, context: Context) {
         stock: Number(v.stock ?? 0),
         attributes: v.attributes || {},
       }));
+    }
+
+    if ("specifications" in update) {
+      if (!update.specifications || typeof update.specifications !== "object" || Array.isArray(update.specifications)) {
+        return NextResponse.json({ message: "Invalid product specifications." }, { status: 400 });
+      }
+      const spec = update.specifications as Record<string, unknown>;
+      const numberOfComp = Number(spec.numberOfComp ?? 0);
+      const numberOfPockets = Number(spec.numberOfPockets ?? 0);
+      if (
+        !Number.isFinite(numberOfComp) ||
+        numberOfComp < 0 ||
+        !Number.isFinite(numberOfPockets) ||
+        numberOfPockets < 0
+      ) {
+        return NextResponse.json({ message: "Specification counts must be valid non-negative numbers." }, { status: 400 });
+      }
+      update.specifications = {
+        modelName: String(spec.modelName || "").trim(),
+        numberOfComp,
+        waterResistance: String(spec.waterResistance || "").trim(),
+        material: String(spec.material || "").trim(),
+        numberOfPockets,
+        width: String(spec.width || "").trim(),
+        height: String(spec.height || "").trim(),
+        closure: String(spec.closure || "").trim(),
+        color: String(spec.color || "").trim(),
+      };
     }
 
     const current = await Product.findOne({ _id: id, isArchived: false });

@@ -260,6 +260,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const specificationsInput =
+      body.specifications && typeof body.specifications === "object"
+        ? body.specifications
+        : {};
+    const specifications = {
+      modelName: String(specificationsInput.modelName || "").trim(),
+      numberOfComp: Number(specificationsInput.numberOfComp ?? 0),
+      waterResistance: String(specificationsInput.waterResistance || "").trim(),
+      material: String(specificationsInput.material || "").trim(),
+      numberOfPockets: Number(specificationsInput.numberOfPockets ?? 0),
+      width: String(specificationsInput.width || "").trim(),
+      height: String(specificationsInput.height || "").trim(),
+      closure: String(specificationsInput.closure || "").trim(),
+      color: String(specificationsInput.color || "").trim(),
+    };
+    if (
+      !Number.isFinite(specifications.numberOfComp) ||
+      specifications.numberOfComp < 0 ||
+      !Number.isFinite(specifications.numberOfPockets) ||
+      specifications.numberOfPockets < 0
+    ) {
+      return NextResponse.json(
+        { message: "Specification counts must be valid non-negative numbers." },
+        { status: 400 }
+      );
+    }
+
     let warehouseName: string | undefined;
 
     if (stock > 0) {
@@ -295,6 +322,7 @@ export async function POST(request: NextRequest) {
       stock,
       lowStockThreshold: threshold,
       variants: normalizedVariants,
+      specifications,
       channels,
       status: getStatus(stock, threshold),
     });

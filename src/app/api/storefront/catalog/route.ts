@@ -16,7 +16,7 @@ export async function GET() {
         isArchived: { $ne: true },
         status: { $ne: "Draft" },
       })
-        .select("name description sku category brand images price compareAtPrice stock")
+        .select("name description sku category brand images price compareAtPrice stock specifications")
         .sort({ createdAt: -1 })
         .lean(),
       Inventory.find({ warehouse }).select("productId onHand reserved").lean(),
@@ -46,6 +46,7 @@ export async function GET() {
         sku: product.sku,
         category: product.category,
         brand: product.brand || "",
+        specifications: product.specifications || {},
         image: product.images?.[0]?.url || "",
         images: product.images?.map((image:any) => image.url).filter(Boolean) || [],
         price:

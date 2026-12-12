@@ -1,10 +1,16 @@
-
 "use client";
 
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ImagePlus, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ImagePlus,
+  LoaderCircle,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 
 type ProductImage = { url: string; publicId: string };
 
@@ -13,6 +19,19 @@ type Variant = {
   sku: string;
   price: string;
   stock: string;
+  color?: string;
+};
+
+type Specification = {
+  modelName: string;
+  numberOfComp: string;
+  waterResistance: string;
+  material: string;
+  numberOfPockets: string;
+  width: string;
+  height: string;
+  closure: string;
+  color: string;
 };
 
 type ProductData = {
@@ -35,8 +54,10 @@ type ProductData = {
     sku: string;
     price: number;
     stock: number;
+    color?: string;
     attributes?: Record<string, string>;
   }>;
+  specifications?: Specification;
 };
 
 const emptyForm = {
@@ -52,13 +73,20 @@ const emptyForm = {
   sgstRate: "0",
   stock: "0",
   lowStockThreshold: "5",
+  specifications: {
+    modelName: "",
+    numberOfComp: "0",
+    waterResistance: "",
+    material: "",
+    numberOfPockets: "0",
+    width: "",
+    height: "",
+    closure: "",
+    color: "",
+  },
 };
 
-export default function ProductForm({
-  productId,
-}: {
-  productId?: string;
-}) {
+export default function ProductForm({ productId }: { productId?: string }) {
   const isEdit = Boolean(productId);
 
   const [form, setForm] = useState(emptyForm);
@@ -99,6 +127,17 @@ export default function ProductForm({
           sgstRate: String(p.sgstRate ?? 0),
           stock: String(p.stock ?? 0),
           lowStockThreshold: String(p.lowStockThreshold ?? 5),
+          specifications: {
+            modelName: p.specifications?.modelName || "",
+            numberOfComp: String(p.specifications?.numberOfComp ?? 0),
+            waterResistance: p.specifications?.waterResistance || "",
+            material: p.specifications?.material || "",
+            numberOfPockets: String(p.specifications?.numberOfPockets ?? 0),
+            width: p.specifications?.width || "",
+            height: p.specifications?.height || "",
+            closure: p.specifications?.closure || "",
+            color: p.specifications?.color || "",
+          },
         });
 
         setImages(p.images || []);
@@ -108,11 +147,14 @@ export default function ProductForm({
             sku: v.sku,
             price: String(v.price),
             stock: String(v.stock ?? 0),
-          }))
+            color: v.color || "",
+          })),
         );
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Unable to load product.");
+          setError(
+            err instanceof Error ? err.message : "Unable to load product.",
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -130,6 +172,16 @@ export default function ProductForm({
     setForm((current) => ({ ...current, [field]: value }));
   }
 
+  function updateSpecification(field: keyof Specification, value: string) {
+    setForm((current) => ({
+      ...current,
+      specifications: {
+        ...current.specifications,
+        [field]: value,
+      },
+    }));
+  }
+
   function chooseImages(fileList: FileList | null) {
     if (!fileList) return;
 
@@ -144,7 +196,7 @@ export default function ProductForm({
     const invalid = selectedFiles.find(
       (file) =>
         !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-        file.size > 5 * 1024 * 1024
+        file.size > 5 * 1024 * 1024,
     );
 
     if (invalid) {
@@ -186,7 +238,11 @@ export default function ProductForm({
 
     for (const [label, value] of numericFields) {
       const number = Number(value);
-      if (!Number.isFinite(number) || number < 0 || (label.endsWith("rate") && number > 100)) {
+      if (
+        !Number.isFinite(number) ||
+        number < 0 ||
+        (label.endsWith("rate") && number > 100)
+      ) {
         setError(`${label} must be a valid non-negative number.`);
         return;
       }
@@ -204,6 +260,31 @@ export default function ProductForm({
 
     if (variants.some((v) => !v.name.trim() || !v.sku.trim())) {
       setError("Every variant needs a name and SKU.");
+      return;
+    }
+
+    if (
+      variants.some(
+        (v) =>
+          !Number.isFinite(Number(v.price)) ||
+          Number(v.price) < 0 ||
+          !Number.isFinite(Number(v.stock || 0)) ||
+          Number(v.stock || 0) < 0,
+      )
+    ) {
+      setError("Variant prices and stock must be valid non-negative numbers.");
+      return;
+    }
+
+    if (
+      !Number.isFinite(Number(form.specifications.numberOfComp)) ||
+      Number(form.specifications.numberOfComp) < 0 ||
+      !Number.isFinite(Number(form.specifications.numberOfPockets)) ||
+      Number(form.specifications.numberOfPockets) < 0
+    ) {
+      setError(
+        "Number of compartments and pockets must be valid non-negative numbers.",
+      );
       return;
     }
 
@@ -248,7 +329,19 @@ export default function ProductForm({
           sku: v.sku.trim().toUpperCase(),
           price: Number(v.price),
           stock: Number(v.stock || 0),
+          color: v.color?.trim() || undefined,
         })),
+        specifications: {
+          modelName: form.specifications.modelName.trim(),
+          numberOfComp: Number(form.specifications.numberOfComp || 0),
+          waterResistance: form.specifications.waterResistance.trim(),
+          material: form.specifications.material.trim(),
+          numberOfPockets: Number(form.specifications.numberOfPockets || 0),
+          width: form.specifications.width.trim(),
+          height: form.specifications.height.trim(),
+          closure: form.specifications.closure.trim(),
+          color: form.specifications.color.trim(),
+        },
       };
 
       const response = await fetch(
@@ -257,7 +350,7 @@ export default function ProductForm({
           method: isEdit ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
-        }
+        },
       );
 
       const result = await response.json();
@@ -321,7 +414,10 @@ export default function ProductForm({
       </div>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
           {error}
         </div>
       )}
@@ -339,13 +435,32 @@ export default function ProductForm({
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <Field label="Product Name *">
-                <input required value={form.name} onChange={(e) => updateField("name", e.target.value)} placeholder="e.g. Running Shoes" className={inputClass} />
+                <input
+                  required
+                  value={form.name}
+                  onChange={(e) => updateField("name", e.target.value)}
+                  placeholder="e.g. Running Shoes"
+                  className={inputClass}
+                />
               </Field>
               <Field label="SKU *">
-                <input required value={form.sku} onChange={(e) => updateField("sku", e.target.value)} placeholder="e.g. RS-001" className={inputClass} />
+                <input
+                  required
+                  value={form.sku}
+                  onChange={(e) => updateField("sku", e.target.value)}
+                  placeholder="e.g. RS-001"
+                  className={inputClass}
+                />
               </Field>
               <Field label="Category *">
-                <input required list="product-categories" value={form.category} onChange={(e) => updateField("category", e.target.value)} placeholder="Select or enter category" className={inputClass} />
+                <input
+                  required
+                  list="product-categories"
+                  value={form.category}
+                  onChange={(e) => updateField("category", e.target.value)}
+                  placeholder="Select or enter category"
+                  className={inputClass}
+                />
                 <datalist id="product-categories">
                   <option value="Footwear" />
                   <option value="Apparel" />
@@ -358,39 +473,210 @@ export default function ProductForm({
                 </datalist>
               </Field>
               <Field label="Brand">
-                <input value={form.brand} onChange={(e) => updateField("brand", e.target.value)} placeholder="Brand name" className={inputClass} />
+                <input
+                  value={form.brand}
+                  onChange={(e) => updateField("brand", e.target.value)}
+                  placeholder="Brand name"
+                  className={inputClass}
+                />
               </Field>
               <div className="sm:col-span-2">
                 <Field label="Description">
-                  <textarea rows={4} value={form.description} onChange={(e) => updateField("description", e.target.value)} placeholder="Describe your product..." className={`${inputClass} resize-y`} />
+                  <textarea
+                    rows={4}
+                    value={form.description}
+                    onChange={(e) => updateField("description", e.target.value)}
+                    placeholder="Describe your product..."
+                    className={`${inputClass} resize-y`}
+                  />
                 </Field>
               </div>
             </div>
           </section>
 
+          {form.category && (
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="font-semibold text-slate-900">
+                Product Specification
+              </h2>
+              {form.category === "Bags" && (
+                <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                  <Field label="Model Name">
+                    <input
+                      type="text"
+                      value={form.specifications.modelName}
+                      onChange={(e) =>
+                        updateSpecification("modelName", e.target.value)
+                      }
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Number of Compartments">
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.specifications.numberOfComp}
+                      onChange={(e) =>
+                        updateSpecification("numberOfComp", e.target.value)
+                      }
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Water Resistance">
+                    <input
+                      type="text"
+                      value={form.specifications.waterResistance}
+                      onChange={(e) =>
+                        updateSpecification("waterResistance", e.target.value)
+                      }
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Material">
+                    <input
+                      type="text"
+                      value={form.specifications.material}
+                      onChange={(e) =>
+                        updateSpecification("material", e.target.value)
+                      }
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Number of Pockets">
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.specifications.numberOfPockets}
+                      onChange={(e) =>
+                        updateSpecification("numberOfPockets", e.target.value)
+                      }
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Width">
+                    <input
+                      type="text"
+                      value={form.specifications.width}
+                      onChange={(e) =>
+                        updateSpecification("width", e.target.value)
+                      }
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Height">
+                    <input
+                      type="text"
+                      value={form.specifications.height}
+                      onChange={(e) =>
+                        updateSpecification("height", e.target.value)
+                      }
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Closure">
+                    <input
+                      type="text"
+                      value={form.specifications.closure}
+                      onChange={(e) =>
+                        updateSpecification("closure", e.target.value)
+                      }
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Color">
+                    <input
+                      type="text"
+                      value={form.specifications.color}
+                      onChange={(e) =>
+                        updateSpecification("color", e.target.value)
+                      }
+                      className={inputClass}
+                    />
+                  </Field>
+                </div>
+              )}
+            </section>
+          )}
           <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="font-semibold text-slate-900">Pricing & Inventory</h2>
+            <h2 className="font-semibold text-slate-900">
+              Pricing & Inventory
+            </h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <Field label="Base Selling Price (₹) *">
-                <input type="number" min="0" step="0.01" required value={form.price} onChange={(e) => updateField("price", e.target.value)} className={inputClass} />
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={form.price}
+                  onChange={(e) => updateField("price", e.target.value)}
+                  className={inputClass}
+                />
               </Field>
               <Field label="MRP (₹)">
-                <input type="number" min="0" step="0.01" value={form.compareAtPrice} onChange={(e) => updateField("compareAtPrice", e.target.value)} className={inputClass} />
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.compareAtPrice}
+                  onChange={(e) =>
+                    updateField("compareAtPrice", e.target.value)
+                  }
+                  className={inputClass}
+                />
               </Field>
               <Field label="Cost Price (₹)">
-                <input type="number" min="0" step="0.01" value={form.costPrice} onChange={(e) => updateField("costPrice", e.target.value)} className={inputClass} />
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.costPrice}
+                  onChange={(e) => updateField("costPrice", e.target.value)}
+                  className={inputClass}
+                />
               </Field>
               <Field label="CGST Rate (%)">
-                <input type="number" min="0" max="100" step="0.01" value={form.cgstRate} onChange={(e) => updateField("cgstRate", e.target.value)} className={inputClass} />
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={form.cgstRate}
+                  onChange={(e) => updateField("cgstRate", e.target.value)}
+                  className={inputClass}
+                />
               </Field>
               <Field label="SGST Rate (%)">
-                <input type="number" min="0" max="100" step="0.01" value={form.sgstRate} onChange={(e) => updateField("sgstRate", e.target.value)} className={inputClass} />
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={form.sgstRate}
+                  onChange={(e) => updateField("sgstRate", e.target.value)}
+                  className={inputClass}
+                />
               </Field>
               <Field label="Available Stock *">
-                <input type="number" min="0" required value={form.stock} onChange={(e) => updateField("stock", e.target.value)} className={inputClass} />
+                <input
+                  type="number"
+                  min="0"
+                  required
+                  value={form.stock}
+                  onChange={(e) => updateField("stock", e.target.value)}
+                  className={inputClass}
+                />
               </Field>
               <Field label="Low-stock Threshold">
-                <input type="number" min="0" value={form.lowStockThreshold} onChange={(e) => updateField("lowStockThreshold", e.target.value)} className={inputClass} />
+                <input
+                  type="number"
+                  min="0"
+                  value={form.lowStockThreshold}
+                  onChange={(e) =>
+                    updateField("lowStockThreshold", e.target.value)
+                  }
+                  className={inputClass}
+                />
               </Field>
             </div>
           </section>
@@ -398,12 +684,21 @@ export default function ProductForm({
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-semibold text-slate-900">Product Variants</h2>
-                <p className="mt-1 text-xs text-slate-500">Add size, color or other variations.</p>
+                <h2 className="font-semibold text-slate-900">
+                  Product Variants
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Add size, color or other variations.
+                </p>
               </div>
               <button
                 type="button"
-                onClick={() => setVariants((current) => [...current, { name: "", sku: "", price: form.price, stock: "0" }])}
+                onClick={() =>
+                  setVariants((current) => [
+                    ...current,
+                    { name: "", sku: "", price: form.price, stock: "0" },
+                  ])
+                }
                 className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
               >
                 <Plus size={14} /> Add Variant
@@ -417,12 +712,88 @@ export default function ProductForm({
             ) : (
               <div className="mt-4 space-y-3">
                 {variants.map((variant, index) => (
-                  <div key={index} className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2 xl:grid-cols-[1.1fr_1fr_0.8fr_0.7fr_auto]">
-                    <input aria-label="Variant name" placeholder="Variant name / Size" value={variant.name} onChange={(e) => setVariants((all) => all.map((v, i) => i === index ? { ...v, name: e.target.value } : v))} className={inputClass} />
-                    <input aria-label="Variant SKU" placeholder="Variant SKU" value={variant.sku} onChange={(e) => setVariants((all) => all.map((v, i) => i === index ? { ...v, sku: e.target.value } : v))} className={inputClass} />
-                    <input aria-label="Variant price" type="number" min="0" placeholder="Price" value={variant.price} onChange={(e) => setVariants((all) => all.map((v, i) => i === index ? { ...v, price: e.target.value } : v))} className={inputClass} />
-                    <input aria-label="Variant stock" type="number" min="0" placeholder="Stock" value={variant.stock} onChange={(e) => setVariants((all) => all.map((v, i) => i === index ? { ...v, stock: e.target.value } : v))} className={inputClass} />
-                    <button type="button" aria-label="Remove variant" onClick={() => setVariants((all) => all.filter((_, i) => i !== index))} className="flex h-10 items-center justify-center rounded-lg text-red-500 hover:bg-red-50">
+                  <div
+                    key={index}
+                    className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2 xl:grid-cols-[1.1fr_1fr_0.8fr_0.7fr_auto]"
+                  >
+                    <input
+                      aria-label="Variant name"
+                      placeholder="Variant name / Size"
+                      value={variant.name}
+                      onChange={(e) =>
+                        setVariants((all) =>
+                          all.map((v, i) =>
+                            i === index ? { ...v, name: e.target.value } : v,
+                          ),
+                        )
+                      }
+                      className={inputClass}
+                    />
+                    <input
+                      aria-label="Variant SKU"
+                      placeholder="Variant SKU"
+                      value={variant.sku}
+                      onChange={(e) =>
+                        setVariants((all) =>
+                          all.map((v, i) =>
+                            i === index ? { ...v, sku: e.target.value } : v,
+                          ),
+                        )
+                      }
+                      className={inputClass}
+                    />
+                    <input
+                      aria-label="Variant price"
+                      type="number"
+                      min="0"
+                      placeholder="Price"
+                      value={variant.price}
+                      onChange={(e) =>
+                        setVariants((all) =>
+                          all.map((v, i) =>
+                            i === index ? { ...v, price: e.target.value } : v,
+                          ),
+                        )
+                      }
+                      className={inputClass}
+                    />
+                    <input
+                      aria-label="Variant color"
+                      type="text"
+                      placeholder="Color"
+                      value={variant.color}
+                      onChange={(e) =>
+                        setVariants((all) =>
+                          all.map((v, i) =>
+                            i === index ? { ...v, color: e.target.value } : v,
+                          ),
+                        )
+                      }
+                      className={inputClass}
+                    />
+                    <input
+                      aria-label="Variant stock"
+                      type="number"
+                      min="0"
+                      placeholder="Stock"
+                      value={variant.stock}
+                      onChange={(e) =>
+                        setVariants((all) =>
+                          all.map((v, i) =>
+                            i === index ? { ...v, stock: e.target.value } : v,
+                          ),
+                        )
+                      }
+                      className={inputClass}
+                    />
+                    <button
+                      type="button"
+                      aria-label="Remove variant"
+                      onClick={() =>
+                        setVariants((all) => all.filter((_, i) => i !== index))
+                      }
+                      className="flex h-10 items-center justify-center rounded-lg text-red-500 hover:bg-red-50"
+                    >
                       <Trash2 size={16} />
                     </button>
                   </div>
@@ -430,18 +801,23 @@ export default function ProductForm({
               </div>
             )}
           </section>
-
         </div>
 
         <aside className="space-y-5">
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="font-semibold text-slate-900">Product Images</h2>
-            <p className="mt-1 text-xs text-slate-500">JPG, PNG or WebP · Up to 5 MB each · Maximum 8 images</p>
+            <p className="mt-1 text-xs text-slate-500">
+              JPG, PNG or WebP · Up to 5 MB each · Maximum 8 images
+            </p>
 
             <label className="mt-4 flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/40 p-4 text-center transition hover:border-blue-400 hover:bg-blue-50">
               <ImagePlus size={30} className="text-blue-600" />
-              <span className="mt-2 text-sm font-semibold text-slate-800">Upload product images</span>
-              <span className="mt-1 text-xs text-slate-500">Choose multiple files</span>
+              <span className="mt-2 text-sm font-semibold text-slate-800">
+                Upload product images
+              </span>
+              <span className="mt-1 text-xs text-slate-500">
+                Choose multiple files
+              </span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -456,23 +832,56 @@ export default function ProductForm({
 
             <div className="mt-4 grid grid-cols-2 gap-3">
               {images.map((image, index) => (
-                <div key={`${image.publicId}-${index}`} className="relative overflow-hidden rounded-lg border border-slate-200">
-                  <Image src={image.url} alt={`Product image ${index + 1}`} width={240} height={160} unoptimized className="h-28 w-full object-cover" />
-                  <button type="button" aria-label="Remove image" onClick={() => removeExistingImage(index)} className="absolute right-1 top-1 rounded-full bg-white/95 p-1 text-red-600 shadow">
+                <div
+                  key={`${image.publicId}-${index}`}
+                  className="relative overflow-hidden rounded-lg border border-slate-200"
+                >
+                  <Image
+                    src={image.url}
+                    alt={`Product image ${index + 1}`}
+                    width={240}
+                    height={160}
+                    unoptimized
+                    className="h-28 w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove image"
+                    onClick={() => removeExistingImage(index)}
+                    className="absolute right-1 top-1 rounded-full bg-white/95 p-1 text-red-600 shadow"
+                  >
                     <X size={14} />
                   </button>
-                  {index === 0 && <span className="block bg-blue-50 px-2 py-1 text-center text-[10px] font-semibold text-blue-700">Main image</span>}
+                  {index === 0 && (
+                    <span className="block bg-blue-50 px-2 py-1 text-center text-[10px] font-semibold text-blue-700">
+                      Main image
+                    </span>
+                  )}
                 </div>
               ))}
 
               {files.map((file, index) => (
-                <div key={`${file.name}-${index}`} className="relative overflow-hidden rounded-lg border border-slate-200">
+                <div
+                  key={`${file.name}-${index}`}
+                  className="relative overflow-hidden rounded-lg border border-slate-200"
+                >
                   {/* Local preview only; uploaded after Save Product */}
-                  <img src={URL.createObjectURL(file)} alt={file.name} className="h-28 w-full object-cover" />
-                  <button type="button" aria-label="Remove selected image" onClick={() => removeNewImage(index)} className="absolute right-1 top-1 rounded-full bg-white/95 p-1 text-red-600 shadow">
+                  <img
+                    src={URL.createObjectURL(file)}
+                    alt={file.name}
+                    className="h-28 w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove selected image"
+                    onClick={() => removeNewImage(index)}
+                    className="absolute right-1 top-1 rounded-full bg-white/95 p-1 text-red-600 shadow"
+                  >
                     <X size={14} />
                   </button>
-                  <span className="block truncate bg-slate-50 px-2 py-1 text-[10px] text-slate-500">{file.name}</span>
+                  <span className="block truncate bg-slate-50 px-2 py-1 text-[10px] text-slate-500">
+                    {file.name}
+                  </span>
                 </div>
               ))}
             </div>
@@ -488,7 +897,9 @@ export default function ProductForm({
               <li>Use a unique SKU for each product.</li>
               <li>Verify selling price and available stock.</li>
               <li>Check that product images are clear.</li>
-              <li>Marketplace publication requires separate channel integration.</li>
+              <li>
+                Marketplace publication requires separate channel integration.
+              </li>
             </ul>
           </section>
         </aside>
@@ -509,7 +920,9 @@ function Field({
 }) {
   return (
     <label className="block space-y-2">
-      <span className="block text-xs font-semibold text-slate-700">{label}</span>
+      <span className="block text-xs font-semibold text-slate-700">
+        {label}
+      </span>
       {children}
     </label>
   );
