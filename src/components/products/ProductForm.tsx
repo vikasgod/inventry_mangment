@@ -267,7 +267,7 @@ export default function ProductForm({
       }
 
       setNotice("Product saved successfully.");
-      window.location.assign(`/products/${result.product._id}`);
+      window.location.assign(`/crm/products/${result.product._id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -288,7 +288,7 @@ export default function ProductForm({
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <Link
-          href="/products"
+          href="/crm/products"
           className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50"
           aria-label="Back to products"
         >
@@ -305,7 +305,7 @@ export default function ProductForm({
           </p>
         </div>
         <Link
-          href="/products"
+          href="/crm/products"
           className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50"
         >
           Cancel

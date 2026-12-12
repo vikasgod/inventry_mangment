@@ -26,18 +26,19 @@ export type SessionUser = {
 };
 
 const links: { href: string; label: string; Icon: typeof LayoutDashboard; permission?: Permission; adminOnly?: boolean }[] = [
-  { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard, permission: "dashboard" },
-  { href: "/products", label: "Products", Icon: Package, permission: "products" },
-  { href: "/inventory", label: "Inventory", Icon: Boxes, permission: "inventory" },
-  { href: "/listings", label: "Marketplace Listings", Icon: Store, permission: "listings" },
-  { href: "/pricing", label: "Pricing & Offers", Icon: BadgePercent, permission: "pricing" },
-  { href: "/orders", label: "Orders", Icon: ShoppingCart, permission: "orders" },
-  { href: "/warehouses", label: "Warehouses", Icon: Warehouse, permission: "warehouses" },
-  { href: "/integrations", label: "Integrations", Icon: Settings, permission: "integrations" },
-  { href: "/reports", label: "Reports", Icon: ChartNoAxesCombined, permission: "reports" },
-  { href: "/delivery-estimates", label: "Delivery estimates", Icon: MapPin, adminOnly: true },
-  { href: "/users", label: "Operator accounts", Icon: Users, adminOnly: true },
-];
+  { href: "/crm/dashboard", label: "Dashboard", Icon: LayoutDashboard, permission: "dashboard" },
+  { href: "/crm/products", label: "Products", Icon: Package, permission: "products" },
+  { href: "/crm/inventory", label: "Inventory", Icon: Boxes, permission: "inventory" },
+  { href: "/crm/listings", label: "Marketplace Listings", Icon: Store, permission: "listings" },
+  { href: "/crm/pricing", label: "Pricing & Offers", Icon: BadgePercent, permission: "pricing" },
+  { href: "/crm/orders", label: "Orders", Icon: ShoppingCart, permission: "orders" },
+  { href: "/crm/warehouses", label: "Warehouses", Icon: Warehouse, permission: "warehouses" },
+  { href: "/crm/integrations", label: "Integrations", Icon: Settings, permission: "integrations" },
+  { href: "/crm/reports", label: "Reports", Icon: ChartNoAxesCombined, permission: "reports" },
+  { href: "/crm/delivery-estimates", label: "Delivery estimates", Icon: MapPin, adminOnly: true },
+  { href: "/crm/users", label: "Operator accounts", Icon: Users, adminOnly: true },
+  { href: "/crm/blog", label: "Blogs", Icon: Activity, permission: "blogs" },                                                                                                                
+];    
 
 export default function Sidebar({ user }: { user: SessionUser }) {
   const pathname = usePathname();

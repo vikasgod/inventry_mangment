@@ -7,15 +7,16 @@ import Link from "next/link";
 import { permissions, type Permission } from "@/lib/permissions";
 
 const permissionRoutes: Record<Permission, string> = {
-  dashboard: "/dashboard",
-  products: "/products",
-  inventory: "/inventory",
-  listings: "/listings",
-  pricing: "/pricing",
-  orders: "/orders",
-  warehouses: "/warehouses",
-  integrations: "/integrations",
-  reports: "/reports",
+  dashboard: "/crm/dashboard",
+  products: "/crm/products",
+  inventory: "/crm/inventory",
+  listings: "/crm/listings",
+  pricing: "/crm/pricing",
+  orders: "/crm/orders",
+  warehouses: "/crm/warehouses",
+  integrations: "/crm/integrations",
+  reports: "/crm/reports",
+  blogs:"/crm/blog"
 };
 
 export default function LoginPage() {
@@ -42,9 +43,10 @@ export default function LoginPage() {
       const destination = user.role === "customer"
         ? "/"
         : user.role === "admin"
-          ? "/dashboard"
+          ? "/crm/dashboard"
           : firstAllowedPage
-            ? permissionRoutes[firstAllowedPage]
+            ? 
+            permissionRoutes[firstAllowedPage]
             : "/access-denied";
       router.replace(destination);
       router.refresh();

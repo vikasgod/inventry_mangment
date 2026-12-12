@@ -7,22 +7,23 @@ import StorefrontNav from "@/components/storefront/StorefrontNav";
 import { permissions, type Permission } from "@/lib/permissions";
 
 const permissionRoutes: Record<(typeof permissions)[number], string> = {
-  dashboard: "/dashboard",
-  products: "/products",
-  inventory: "/inventory",
-  listings: "/listings",
-  pricing: "/pricing",
-  orders: "/orders",
-  warehouses: "/warehouses",
-  integrations: "/integrations",
-  reports: "/reports",
+  dashboard: "/crm/dashboard",
+  products: "/crm/products",
+  inventory: "/crm/inventory",
+  listings: "/crm/listings",
+  pricing: "/crm/pricing",
+  orders: "/crm/orders",
+  warehouses: "/crm/warehouses",
+  integrations: "/crm/integrations",
+  reports: "/crm/reports",
+  blogs: "/crm/blogs",
 };
 
 function routePermission(pathname: string): Permission | "admin" | null {
-  if (pathname === "/dashboard") return "dashboard";
+  if (pathname === "/crm/dashboard") return "dashboard";
   if (pathname.startsWith("/users")) return "admin";
   if (pathname.startsWith("/delivery-estimates")) return "admin";
-  const section = pathname.split("/")[1];
+  const section = pathname.split("/")[2];
   if (section === "products") return "products";
   if (section === "inventory") return "inventory";
   if (section === "listings") return "listings";
@@ -31,6 +32,7 @@ function routePermission(pathname: string): Permission | "admin" | null {
   if (section === "warehouses") return "warehouses";
   if (section === "integrations") return "integrations";
   if (section === "reports") return "reports";
+  if (section === "blogs") return "blogs";
   return null;
 }
 

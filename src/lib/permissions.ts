@@ -8,6 +8,7 @@ export const permissions = [
   "warehouses",
   "integrations",
   "reports",
+  "blogs",
 ] as const;
 
 export type Permission = (typeof permissions)[number];
@@ -22,6 +23,7 @@ export const permissionLabels: Record<Permission, string> = {
   warehouses: "Warehouses",
   integrations: "Integrations",
   reports: "Reports",
+  blogs: "Blogs",
 };
 
 export function hasPermission(
