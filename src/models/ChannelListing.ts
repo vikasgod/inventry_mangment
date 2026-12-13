@@ -22,6 +22,11 @@ const ChannelListingSchema = new Schema(
       enum: ["WEBSITE", "AMAZON", "FLIPKART", "MEESHO"],
       required: true,
     },
+    channels: {
+      type: [String],
+      enum: ["WEBSITE", "AMAZON", "FLIPKART", "MEESHO"],
+      default: [],
+    },
 
     // Future seller API fields
     sellerAccountId: {
@@ -60,6 +65,10 @@ const ChannelListingSchema = new Schema(
 ChannelListingSchema.index(
   { productId: 1, variantId: 1, channel: 1 },
   { unique: true }
+);
+ChannelListingSchema.index(
+  { productId: 1, variantId: 1, channels: 1 },
+  { unique: true, partialFilterExpression: { channels: { $exists: true } } }
 );
 
 const ChannelListing =

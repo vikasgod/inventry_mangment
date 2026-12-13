@@ -130,7 +130,7 @@ export default function ShopPage() {
           {filtered.map((product) => (
             <article key={product.id} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
               <div className="relative aspect-[4/3] bg-slate-100">
-                {product.image ? <Image src={product.image} alt={product.name} fill unoptimized sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw" className="object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center text-sm font-medium text-slate-400">Product image</div>}
+                {product.image ? <Link href={`/shop/${product.id}`}><Image src={product.image} alt={product.name} fill unoptimized sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw" className="object-cover transition duration-300 group-hover:scale-105" /></Link> : <div className="flex h-full items-center justify-center text-sm font-medium text-slate-400">Product image</div>}
                 <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-slate-700">{product.category}</span>
                 <WishlistButton product={product} containerClassName="absolute right-3 top-3 z-10" />
               </div>

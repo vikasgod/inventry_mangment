@@ -26,17 +26,21 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(100, Math.max(1, Number(params.get("limit") || 10)));
 
     const filter: any = {};
+    const conditions: any[] = [];
 
     if (q) {
-      filter.$or = [
+      conditions.push({ $or: [
         { productName: { $regex: q, $options: "i" } },
         { sku: { $regex: q, $options: "i" } },
         { listingId: { $regex: q, $options: "i" } },
         { listingTitle: { $regex: q, $options: "i" } },
-      ];
+      ] });
     }
 
-    if (channel !== "ALL") filter.channel = channel;
+    if (channel !== "ALL") {
+      conditions.push({ $or: [{ channel }, { channels: channel }] });
+    }
+    if (conditions.length) filter.$and = conditions;
     if (status !== "ALL") filter.status = status;
 
     const [data, total, active, pending, failed, inactive] =
@@ -252,6 +256,7 @@ export async function POST(request: NextRequest) {
       productId,
       variantId,
       channel,
+      channels,
       sellingPrice,
       stock,
       listingTitle,
@@ -260,18 +265,28 @@ export async function POST(request: NextRequest) {
       images,
     } = body;
 
-    if (!productId || !channel) {
+    const selectedChannels = Array.isArray(channels)
+      ? [...new Set(channels)]
+      : channel
+        ? [channel]
+        : [];
+
+    if (!productId || selectedChannels.length === 0) {
       return NextResponse.json(
         {
           success: false,
-          message: "Product and marketplace are required.",
+          message: "Product and at least one marketplace are required.",
         },
         { status: 400 }
       );
     }
 
     if (
-      !["AMAZON", "FLIPKART", "MEESHO", "WEBSITE"].includes(channel)
+      (channels !== undefined && !Array.isArray(channels)) ||
+      selectedChannels.some(
+        (selectedChannel) =>
+          !["AMAZON", "FLIPKART", "MEESHO", "WEBSITE"].includes(selectedChannel)
+      )
     ) {
       return NextResponse.json(
         {
@@ -357,7 +372,10 @@ export async function POST(request: NextRequest) {
     const existingListing = await ChannelListing.findOne({
       productId: product._id,
       variantId: variant?._id || null,
-      channel,
+      $or: [
+        { channel: { $in: selectedChannels } },
+        { channels: { $in: selectedChannels } },
+      ],
     });
 
     if (existingListing) {
@@ -382,7 +400,8 @@ export async function POST(request: NextRequest) {
         : listingImageUrls,
       category: product.category || "",
 
-      channel,
+      channel: selectedChannels[0],
+      channels: selectedChannels,
 
       listingTitle: listingTitle || product.name,
       description: description || product.description || "",

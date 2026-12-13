@@ -42,6 +42,7 @@ type Listing = {
   images?: string[];
   category?: string;
   channel: Channel;
+  channels?: Channel[];
   listingId?: string;
   sellingPrice: number;
   stock: number;
@@ -83,7 +84,7 @@ const emptyForm = {
   image: "",
   listingImages: "",
   category: "",
-  channel: "AMAZON" as Channel,
+  channels: [] as Channel[],
   listingId: "",
   sellingPrice: "",
   stock: "",
@@ -268,7 +269,8 @@ export default function MarketplaceListingsPage() {
       image: item.image || "",
       listingImages: item.images?.join("\n") || item.image || "",
       category: item.category || "",
-      channel: item.channel,
+      channels:
+        item.channels?.length ? item.channels : [item.channel],
       listingId: item.listingId || "",
       sellingPrice: String(item.sellingPrice),
       stock: String(item.stock),
@@ -289,6 +291,11 @@ const save = async (e: React.FormEvent) => {
     return;
   }
 
+  if (form.channels.length === 0) {
+    setNotice("Please select at least one marketplace.");
+    return;
+  }
+
   setSaving(true);
   setNotice("");
 
@@ -296,7 +303,7 @@ const save = async (e: React.FormEvent) => {
     const payload = {
       productId: form.productId,
       variantId: form.variantId || null,
-      channel: form.channel,
+      channels: form.channels,
       sellingPrice: Number(form.sellingPrice),
       stock: Number(form.stock),
       listingTitle: form.listingTitle,
@@ -667,7 +674,9 @@ const save = async (e: React.FormEvent) => {
                       <td className="px-4 py-3">
                         <span className="inline-flex items-center gap-2 text-slate-700">
                           <Store size={16} className="text-slate-400" />
-                          {channelLabels[item.channel]}
+                          {(item.channels?.length ? item.channels : [item.channel])
+                            .map((selectedChannel) => channelLabels[selectedChannel])
+                            .join(", ")}
                         </span>
                       </td>
 
@@ -850,7 +859,15 @@ const save = async (e: React.FormEvent) => {
                 {[
                   ["Product", selected.productName],
                   ["SKU", selected.sku],
-                  ["Marketplace", channelLabels[selected.channel]],
+                  [
+                    "Marketplaces",
+                    (selected.channels?.length
+                      ? selected.channels
+                      : [selected.channel]
+                    )
+                      .map((selectedChannel) => channelLabels[selectedChannel])
+                      .join(", "),
+                  ],
                   ["Listing ID", selected.listingId || "Not assigned"],
                   ["Selling Price", fmt(selected.sellingPrice)],
                   ["Stock", String(selected.stock)],
@@ -1066,27 +1083,37 @@ const save = async (e: React.FormEvent) => {
                     </span>
                   </label>
 
-                  <label className="block">
-                    <span className="mb-1.5 block text-sm font-medium text-slate-700">
-                      Marketplace
-                    </span>
-
-                    <select
-                      value={form.channel}
-                      onChange={(e) =>
-                        setForm((f) => ({
-                          ...f,
-                          channel: e.target.value as Channel,
-                        }))
-                      }
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm"
-                    >
-                      <option value="AMAZON">Amazon</option>
-                      <option value="FLIPKART">Flipkart</option>
-                      <option value="MEESHO">Meesho</option>
-                      <option value="WEBSITE">Website</option>
-                    </select>
-                  </label>
+                  <fieldset className="block sm:col-span-2">
+                    <legend className="mb-1.5 block text-sm font-medium text-slate-700">
+                      Marketplaces
+                    </legend>
+                    <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-4">
+                      {(Object.keys(channelLabels) as Channel[]).map((marketplace) => (
+                        <label
+                          key={marketplace}
+                          className="flex items-center gap-2 text-sm text-slate-700"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={form.channels.includes(marketplace)}
+                            onChange={(e) =>
+                              setForm((current) => ({
+                                ...current,
+                                channels: e.target.checked
+                                  ? [...current.channels, marketplace]
+                                  : current.channels.filter(
+                                      (selectedChannel) =>
+                                        selectedChannel !== marketplace
+                                    ),
+                              }))
+                            }
+                            className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          />
+                          {channelLabels[marketplace]}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
 
                   <label className="block sm:col-span-2">
                     <span className="mb-1.5 block text-sm font-medium text-slate-700">

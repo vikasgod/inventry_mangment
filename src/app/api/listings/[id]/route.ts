@@ -29,14 +29,32 @@ export async function PUT(
 
     const allowed: any = {};
 
-    if (body.channel !== undefined) {
-      if (!["WEBSITE", "AMAZON", "FLIPKART", "MEESHO"].includes(body.channel)) {
+    let selectedChannels: string[] | undefined;
+    if (body.channels !== undefined || body.channel !== undefined) {
+      if (body.channels !== undefined && !Array.isArray(body.channels)) {
         return NextResponse.json(
-          { success: false, message: "Invalid channel" },
+          { success: false, message: "Invalid marketplaces" },
           { status: 400 }
         );
       }
-      allowed.channel = body.channel;
+
+      selectedChannels = Array.isArray(body.channels)
+        ? [...new Set(body.channels)]
+        : [body.channel];
+      if (
+        selectedChannels.length === 0 ||
+        selectedChannels.some(
+          (channel) => !["WEBSITE", "AMAZON", "FLIPKART", "MEESHO"].includes(channel)
+        )
+      ) {
+        return NextResponse.json(
+          { success: false, message: "Select at least one valid marketplace." },
+          { status: 400 }
+        );
+      }
+
+      allowed.channel = selectedChannels[0];
+      allowed.channels = selectedChannels;
     }
 
     if (body.sellingPrice !== undefined) {
@@ -99,6 +117,35 @@ export async function PUT(
         body.image && !body.images.includes(body.image)
           ? [body.image, ...body.images]
           : body.images;
+    }
+
+    const currentListing = await ChannelListing.findById(id);
+    if (!currentListing) {
+      return NextResponse.json(
+        { success: false, message: "Listing not found" },
+        { status: 404 }
+      );
+    }
+
+    if (selectedChannels) {
+      const conflictingListing = await ChannelListing.findOne({
+        _id: { $ne: id },
+        productId: currentListing.productId,
+        variantId: currentListing.variantId,
+        $or: [
+          { channel: { $in: selectedChannels } },
+          { channels: { $in: selectedChannels } },
+        ],
+      });
+      if (conflictingListing) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "This product is already listed on one of these marketplaces.",
+          },
+          { status: 409 }
+        );
+      }
     }
 
     const listing = await ChannelListing.findByIdAndUpdate(
